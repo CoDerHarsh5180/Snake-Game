@@ -55,6 +55,31 @@ export const SNAKE_SKINS = {
         eyes: { white: 'var(--fg)', pupil: 'var(--surface)' },
         taper: 4,
     },
+    candy: {
+        id: 'candy',
+        name: 'Candy',
+        head: 'color-mix(in oklab, {base} 70%, white)',
+        body: { mode: 'repeat', colors: ['{base}', 'var(--player-2)', 'var(--player-3)', 'var(--player-4)'] },
+        eyes: { white: 'var(--fg)', pupil: 'var(--surface)' },
+        taper: 2,
+    },
+    ember: {
+        id: 'ember',
+        name: 'Ember',
+        head: 'color-mix(in oklab, var(--food-special) 70%, white)',
+        body: { mode: 'gradient', colors: ['var(--food-special)', 'var(--food)'] },
+        tail: 'color-mix(in oklab, var(--food) 60%, black)',
+        eyes: { white: 'var(--fg)', pupil: 'var(--surface)' },
+        taper: 4,
+    },
+    mono: {
+        id: 'mono',
+        name: 'Mono',
+        head: 'var(--fg)',
+        body: { mode: 'repeat', colors: ['var(--fg-muted)', 'color-mix(in oklab, var(--fg-muted) 65%, var(--surface))'] },
+        eyes: { white: 'var(--surface)', pupil: 'var(--fg)' },
+        taper: 2,
+    },
 } as const satisfies Record<string, SnakeSkin>
 
 export type SkinId = keyof typeof SNAKE_SKINS
@@ -64,11 +89,11 @@ export const DEFAULT_SKIN: SnakeSkin = SNAKE_SKINS.classic
 export interface BoardBackground {
     id: string
     name: string
-    type: 'solid' | 'grid' | 'checker'
+    type: 'solid' | 'grid' | 'checker' | 'dots' | 'rows'
     base: string
-    /** Grid line color (type grid). */
+    /** Grid line or dot color (types grid, dots). */
     line?: string
-    /** Second square color (type checker). */
+    /** Second color (types checker, rows). */
     alt?: string
 }
 
@@ -80,6 +105,14 @@ export const BOARD_BACKGROUNDS = {
         type: 'checker',
         base: 'var(--board-bg)',
         alt: 'color-mix(in oklab, var(--board-bg) 80%, var(--board-grid))',
+    },
+    dots: { id: 'dots', name: 'Dots', type: 'dots', base: 'var(--board-bg)', line: 'var(--board-grid)' },
+    rows: {
+        id: 'rows',
+        name: 'Rows',
+        type: 'rows',
+        base: 'var(--board-bg)',
+        alt: 'color-mix(in oklab, var(--board-bg) 85%, var(--board-grid))',
     },
     plain: { id: 'plain', name: 'Plain', type: 'solid', base: 'var(--board-bg)' },
 } as const satisfies Record<string, BoardBackground>

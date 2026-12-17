@@ -1,21 +1,35 @@
+import { keyLabel, keysFor } from "@/lib/input/bindings"
+import { DEFAULT_KEY_BINDINGS, type KeyBindings } from "@/lib/input/keyboard"
 import { Kbd } from "@/components/ui/Kbd"
 import { cn } from "@/components/ui/cn"
 
-function Row({ label, keys }: { label: string; keys: React.ReactNode[] }) {
+function Row({ label, codes }: { label: string; codes: string[] }) {
   return (
     <div className="flex items-center gap-3">
       <dt className="w-16 font-body text-base text-fg-muted">{label}</dt>
-      <dd className="flex flex-wrap items-center gap-1.5">{keys}</dd>
+      <dd className="flex flex-wrap items-center gap-1.5">
+        {codes.map((c) => (
+          <Kbd key={c}>{keyLabel(c)}</Kbd>
+        ))}
+      </dd>
     </div>
   )
 }
 
-/** Default keyboard controls. (Reads the saved key bindings once remapping lands in Phase 3.) */
-export function ControlsHint({ className }: { className?: string }) {
+/** The keyboard controls, read from the player's key bindings. */
+export function ControlsHint({
+  bindings = DEFAULT_KEY_BINDINGS,
+  className,
+}: {
+  bindings?: KeyBindings
+  className?: string
+}) {
+  const move = (["up", "down", "left", "right"] as const).flatMap((a) => keysFor(bindings, a))
+  const pause = [...keysFor(bindings, "primary"), ...keysFor(bindings, "pause")]
   return (
     <dl className={cn("flex flex-col gap-2", className)}>
-      <Row label="Move" keys={[<Kbd key="u">↑</Kbd>, <Kbd key="d">↓</Kbd>, <Kbd key="l">←</Kbd>, <Kbd key="r">→</Kbd>, <span key="o" className="font-body text-fg-muted">or</span>, <Kbd key="w">W</Kbd>, <Kbd key="a">A</Kbd>, <Kbd key="s">S</Kbd>, <Kbd key="dd">D</Kbd>]} />
-      <Row label="Pause" keys={[<Kbd key="sp">Space</Kbd>, <Kbd key="e">Esc</Kbd>, <Kbd key="p">P</Kbd>]} />
+      <Row label="Move" codes={move} />
+      <Row label="Pause" codes={pause} />
     </dl>
   )
 }

@@ -6,3 +6,14 @@ export { createGame, playerId } from './create'
 export { step } from './step'
 export { newSeed } from './rng'
 export { isTurn } from './rules/turns'
+export {
+    CUSTOM_LIMITS,
+    DEFAULT_CUSTOM_RULES,
+    customToConfig,
+    maxStartLength,
+    sanitizeCustomRules,
+    type CustomRules,
+    type CustomWin,
+    type SpeedUpMode,
+} from './custom'
+export { soloOutcome, type SoloOutcome } from './outcome'

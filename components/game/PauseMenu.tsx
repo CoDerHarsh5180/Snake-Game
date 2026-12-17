@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/Button"
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/Dialog"
+import type { KeyBindings } from "@/lib/input/keyboard"
 import { ControlsHint } from "./ControlsHint"
 
 /**
@@ -13,16 +14,18 @@ export function PauseMenu({
   onResume,
   onRestart,
   onQuit,
+  bindings,
 }: {
   open: boolean
   onResume: () => void
   onRestart: () => void
   onQuit: () => void
+  bindings?: KeyBindings
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onResume()}>
       <DialogContent title="Paused" description="The game continues after a 3-2-1 countdown.">
-        <ControlsHint />
+        <ControlsHint bindings={bindings} />
         <DialogFooter>
           <Button variant="ghost" onClick={onQuit}>Quit</Button>
           <Button variant="secondary" onClick={onRestart}>Restart</Button>

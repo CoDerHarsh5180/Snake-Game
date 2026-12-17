@@ -6,7 +6,7 @@ import { useSettings } from "@/hooks/useSettings"
 import { themeClassName, THEMES } from "@/lib/themes"
 
 /**
- * Applies saved settings to <html>: theme (data-theme + Radix dark class) and reduced motion.
+ * Applies saved settings to <html>: theme (data-theme + Radix dark class), font and reduced motion.
  * The inline boot script already did this before first paint; this keeps it in step when the
  * player changes a setting. The /design page has its own preview switcher, so it is left alone.
  */
@@ -35,7 +35,9 @@ export function SettingsSync() {
     const active = themeClassName(settings.theme)
     if (active) root.classList.add(active)
     root.dataset.reducedMotion = String(settings.reducedMotion)
-  }, [settings.theme, settings.reducedMotion, skip])
+    if (settings.font === "theme") delete root.dataset.font
+    else root.dataset.font = settings.font
+  }, [settings.theme, settings.reducedMotion, settings.font, skip])
 
   return null
 }

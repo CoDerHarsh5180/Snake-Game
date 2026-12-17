@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) and 2B (real solo screens, storage, settings) done; Phase 3 next. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (backend) next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -224,7 +224,7 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 | 0 ✅ | Engine: grid units, `GameConfig`, `snakes[]`, seeded RNG, step function, input sources | None |
 | 1 ✅ | Design system, in 4 sub-phases (below) | Style guide only |
 | 2 | Game components + menu, play, pause, game over, settings; keyboard pause rules; D-pad | Full single-player redesign |
-| 3 | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
+| 3 ✅ | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
 | 4 | Backend: accounts, global leaderboard, friends | Yes |
 | 5 | Online multiplayer on one shared board (real-time server) | Yes |
 
@@ -376,6 +376,28 @@ until it is asked for. All of this is shown on `/design` (`app/design/GameSectio
 - **Focus rule in practice:** the board holder (`tabIndex=-1`) gets focus when a game starts or resumes;
   PauseMenu focuses Resume and GameOverPanel focuses Play again, so Space does the expected thing
   while a dialog is open (game keys are ignored there).
+
+## 9h. Where the code lives (Phase 3: customization, solo)
+
+- **Custom rules:** `lib/engine/custom.ts` (`CustomRules`, `sanitizeCustomRules`, `customToConfig`; every value is clamped,
+  start length limited by board size, time in seconds becomes ms). `RulesForm` edits them; difficulty `custom` uses them.
+  Custom games keep **no best score** (rules aren't comparable); presets do. `soloOutcome()` (`lib/engine/outcome.ts`) gives
+  won / timeUp / lost for the game-over panel. HUD shows Goal (`score/target`) or Time (`m:ss`).
+- **Skins and backgrounds:** 6 skins (classic, stripes, fade, candy, ember, mono), 5 backgrounds (grid, checker, dots, rows, plain),
+  all data in `lib/render/skins.ts`. `SkinPicker` and `BackgroundPicker` (Radix RadioGroup via `RadioCards`) preview each option with the
+  other one applied, in the current theme. An image background is not built (needs assets).
+- **Fonts:** setting `font = theme | clean | mono`. `html[data-font]` re-points `--ff-display/body/mono` (`styles/fonts.css`), beating
+  the theme blocks. Clean = Inter + JetBrains Mono; Mono = JetBrains Mono. Applied before first paint by the boot script.
+- **Key remapping:** `lib/input/bindings.ts` (bindKey moves a key between actions, every action keeps one key, Tab / modifiers / F-keys
+  are refused, `sanitizeBindings`, `keyLabel`). `KeyBindingEditor` captures the next key. `useSoloGame` and `ControlsHint` read the bindings.
+- **Touch:** `controlScheme = dpad | swipe`. `SwipeLayer` (touch and pen only, 24px threshold, one drag can chain turns, logic in
+  `lib/input/swipe.ts`). D-pad size sm / md / lg (56 / 64 / 80px), left- or right-handed layout, vibration on turns and game over.
+- **Sound:** `lib/audio/sounds.ts` synthesizes six effects with Web Audio (no files); the context starts on the first play (after a
+  gesture). `useFeedback()` gives `sound(id)` and `vibrate(ms)` following the settings (`soundOn`, `volume`, `haptics`).
+  Played on countdown ticks, go, eating, turning, game over and win.
+- **Settings screen:** tabs Look, Game, Controls, Sound, Data (`components/features/settings/panels.tsx`).
+  New settings fields are sanitized in `lib/storage/local.ts`, so old saved data still loads.
+- Shown on `/design` under "Customization components".
 
 ## 10. Open decisions
 

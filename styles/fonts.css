@@ -1,7 +1,20 @@
-/* Font roles. next/font injects --font-face-* on <html>; a future [data-font] block
-   only has to re-point these three variables. */
+/* Font roles. next/font injects --font-face-* on <html>; the player's font setting
+   (data-font on <html>) re-points these three variables. */
 :root {
   --ff-display: var(--font-face-display), ui-monospace, monospace;
   --ff-body: var(--font-face-body), ui-sans-serif, system-ui, sans-serif;
   --ff-mono: var(--font-face-mono), ui-monospace, monospace;
+}
+
+/* Font setting: replaces the theme's fonts in every theme. html[...] beats the theme blocks. */
+html[data-font="clean"] {
+  --ff-display: var(--font-face-clean), ui-sans-serif, system-ui, sans-serif;
+  --ff-body: var(--font-face-clean), ui-sans-serif, system-ui, sans-serif;
+  --ff-mono: var(--font-face-clean-mono), ui-monospace, monospace;
+}
+
+html[data-font="mono"] {
+  --ff-display: var(--font-face-clean-mono), ui-monospace, monospace;
+  --ff-body: var(--font-face-clean-mono), ui-monospace, monospace;
+  --ff-mono: var(--font-face-clean-mono), ui-monospace, monospace;
 }

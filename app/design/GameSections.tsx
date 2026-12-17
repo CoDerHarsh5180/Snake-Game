@@ -1,12 +1,17 @@
 "use client"
 
 import { useState } from "react"
+import { BackgroundPicker } from "@/components/game/BackgroundPicker"
 import { ControlsHint } from "@/components/game/ControlsHint"
 import { Countdown } from "@/components/game/Countdown"
 import { DifficultyPicker } from "@/components/game/DifficultyPicker"
 import { GameCanvas } from "@/components/game/GameCanvas"
 import { GameOverPanel } from "@/components/game/GameOverPanel"
 import { HUD } from "@/components/game/HUD"
+import { KeyBindingEditor } from "@/components/game/KeyBindingEditor"
+import { RulesForm } from "@/components/game/RulesForm"
+import { SkinPicker } from "@/components/game/SkinPicker"
+import { SwipeLayer } from "@/components/game/SwipeLayer"
 import { PauseMenu } from "@/components/game/PauseMenu"
 import { SnakePreview } from "@/components/game/SnakePreview"
 import { TouchControls } from "@/components/game/TouchControls"
@@ -17,9 +22,11 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { Grid, Stack } from "@/components/ui/Stack"
 import { Toggle } from "@/components/ui/Toggle"
 import { useCountdown } from "@/hooks/useCountdown"
-import type { Cell, DifficultyId, Direction } from "@/lib/engine"
+import { DEFAULT_CUSTOM_RULES, type Cell, type CustomRules, type Direction } from "@/lib/engine"
+import { DEFAULT_KEY_BINDINGS, type KeyBindings } from "@/lib/input/keyboard"
+import type { Difficulty } from "@/lib/storage"
 import { ANATOMY_BODY } from "@/lib/render/preview"
-import { BACKGROUND_LIST, BOARD_BACKGROUNDS, SKIN_LIST, SNAKE_SKINS } from "@/lib/render/skins"
+import { BACKGROUND_LIST, BOARD_BACKGROUNDS, SKIN_LIST, SNAKE_SKINS, type BackgroundId, type SkinId } from "@/lib/render/skins"
 import { Section, Sub } from "./Section"
 import { useDemoGame } from "./useDemoGame"
 
@@ -40,6 +47,7 @@ export function GameSections() {
     <>
       <SnakeDesign />
       <GameComponents />
+      <CustomizationComponents />
     </>
   )
 }
@@ -139,7 +147,7 @@ function SnakeDesign() {
 // ---------------------------------------------------------------------------------------------
 
 function GameComponents() {
-  const [difficulty, setDifficulty] = useState<DifficultyId>("normal")
+  const [difficulty, setDifficulty] = useState<Difficulty>("normal")
   const [lastDir, setLastDir] = useState<Direction | null>(null)
   const [pauseOpen, setPauseOpen] = useState(false)
   const [overOpen, setOverOpen] = useState(false)
@@ -156,7 +164,7 @@ function GameComponents() {
 
       <Grid cols={2}>
         <Sub title="DifficultyPicker">
-          <DifficultyPicker value={difficulty} onChange={setDifficulty} />
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} customRules={DEFAULT_CUSTOM_RULES} />
         </Sub>
         <Sub title="ControlsHint">
           <ControlsHint />
@@ -201,6 +209,53 @@ function GameComponents() {
           onQuit={() => setOverOpen(false)}
         />
       </Sub>
+    </Section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function CustomizationComponents() {
+  const [skin, setSkin] = useState<SkinId>("classic")
+  const [bg, setBg] = useState<BackgroundId>("grid")
+  const [rules, setRules] = useState<CustomRules>(DEFAULT_CUSTOM_RULES)
+  const [keys, setKeys] = useState<KeyBindings>({ ...DEFAULT_KEY_BINDINGS })
+  const [swipe, setSwipe] = useState<Direction | null>(null)
+  const [size, setSize] = useState<"sm" | "md" | "lg">("md")
+
+  return (
+    <Section id="customization" title="Customization components">
+      <Sub title="SkinPicker (each card previews the skin in the current theme)">
+        <SkinPicker value={skin} onChange={setSkin} background={BOARD_BACKGROUNDS[bg]} />
+      </Sub>
+      <Sub title="BackgroundPicker">
+        <BackgroundPicker value={bg} onChange={setBg} skin={SNAKE_SKINS[skin]} />
+      </Sub>
+      <Sub title="RulesForm (the Custom difficulty)">
+        <Card variant="outlined"><RulesForm rules={rules} onChange={setRules} /></Card>
+      </Sub>
+      <Sub title="KeyBindingEditor">
+        <KeyBindingEditor bindings={keys} onChange={setKeys} />
+      </Sub>
+      <Grid cols={2}>
+        <Sub title="SwipeLayer (touch or pen: drag on the box)">
+          <div className="relative flex h-40 items-center justify-center border-2 border-border bg-board-bg">
+            <SwipeLayer onDirection={setSwipe} />
+            <span className="font-mono text-lg text-fg-muted">Swiped: {swipe ?? "nothing yet"}</span>
+          </div>
+        </Sub>
+        <Sub title="TouchControls sizes">
+          <Stack gap={3}>
+            <SegmentedControl
+              aria-label="D-pad size"
+              options={[{ value: "sm", label: "Small" }, { value: "md", label: "Medium" }, { value: "lg", label: "Large" }]}
+              value={size}
+              onValueChange={(v) => setSize(v as typeof size)}
+            />
+            <TouchControls onDirection={() => {}} size={size} />
+          </Stack>
+        </Sub>
+      </Grid>
     </Section>
   )
 }

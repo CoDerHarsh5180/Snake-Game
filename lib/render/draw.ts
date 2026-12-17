@@ -69,6 +69,24 @@ function drawBackground(p: DrawParams, w: number, h: number) {
         }
     }
 
+    if (bg.type === 'rows' && bg.alt) {
+        ctx.fillStyle = colors.resolve(bg.alt)
+        for (let y = 1; y < rows; y += 2) ctx.fillRect(0, y * cell, w, cell)
+    }
+
+    if (bg.type === 'dots' && bg.line && cell >= 6) {
+        ctx.fillStyle = colors.resolve(bg.line)
+        const r = Math.max(1, cell * 0.09)
+        ctx.beginPath()
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                ctx.moveTo((x + 0.5) * cell + r, (y + 0.5) * cell)
+                ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, r, 0, Math.PI * 2)
+            }
+        }
+        ctx.fill()
+    }
+
     if (bg.type === 'grid' && bg.line && cell >= 6) {
         ctx.strokeStyle = colors.resolve(bg.line)
         ctx.lineWidth = 1

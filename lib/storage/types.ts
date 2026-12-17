@@ -1,21 +1,43 @@
 // Persistence goes through these interfaces. Today they are backed by localStorage; later an API
 // can replace the implementations without touching any screen.
 
-import type { DifficultyId } from '../engine'
+import type { CustomRules, DifficultyId } from '../engine'
+import type { KeyBindings } from '../input/keyboard'
 import type { BackgroundId, SkinId } from '../render/skins'
 import type { ThemeId } from '../themes'
 
 export type TouchControlsMode = 'auto' | 'on' | 'off'
+/** A named preset, or the player's own rules. */
+export type Difficulty = DifficultyId | 'custom'
+/** theme = the fonts the active theme brings; the others replace them in every theme. */
+export type FontId = 'theme' | 'clean' | 'mono'
+export type ControlScheme = 'dpad' | 'swipe'
+export type DpadSize = 'sm' | 'md' | 'lg'
+export type Handedness = 'right' | 'left'
 
-/** Everything the player can change. Key bindings, sound and custom rules arrive in Phase 3. */
+/** Everything the player can change. */
 export interface Settings {
     theme: ThemeId
     reducedMotion: boolean
-    difficulty: DifficultyId
+    difficulty: Difficulty
+    /** Used when difficulty is 'custom'. */
+    customRules: CustomRules
     skin: SkinId
     background: BackgroundId
-    /** auto = show the D-pad on touch screens only. */
+    font: FontId
+    /** KeyboardEvent.code -> action. */
+    keyBindings: KeyBindings
+    /** auto = show touch controls on touch screens only. */
     touchControls: TouchControlsMode
+    controlScheme: ControlScheme
+    dpadSize: DpadSize
+    /** Which side of the screen the D-pad sits on. */
+    handedness: Handedness
+    /** Short vibrations on turns and game over (Android only). */
+    haptics: boolean
+    soundOn: boolean
+    /** 0-1 */
+    volume: number
 }
 
 export interface SettingsStore {

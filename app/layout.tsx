@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Press_Start_2P, Pixelify_Sans, VT323, Orbitron, Rajdhani, Share_Tech_Mono } from "next/font/google";
+import { Press_Start_2P, Pixelify_Sans, VT323, Orbitron, Rajdhani, Share_Tech_Mono, Inter, JetBrains_Mono } from "next/font/google";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { SettingsSync } from "@/components/providers/SettingsSync";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -43,6 +43,17 @@ const neonMono = Share_Tech_Mono({
   subsets: ["latin"],
 });
 
+// "Clean" and "Mono" font settings (the player can pick them in any theme).
+const cleanFace = Inter({
+  variable: "--font-face-clean",
+  subsets: ["latin"],
+});
+
+const cleanMono = JetBrains_Mono({
+  variable: "--font-face-clean-mono",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Snake",
   description: "A snake game built with Next.js",
@@ -58,7 +69,7 @@ export default function RootLayout({
       lang="en"
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${mono.variable} ${neonDisplay.variable} ${neonBody.variable} ${neonMono.variable} ${themeClassName(DEFAULT_THEME)} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${mono.variable} ${neonDisplay.variable} ${neonBody.variable} ${neonMono.variable} ${cleanFace.variable} ${cleanMono.variable} ${themeClassName(DEFAULT_THEME)} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />

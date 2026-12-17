@@ -1,4 +1,6 @@
-import { DIFFICULTY_PRESETS, type DifficultyId } from '../engine'
+import { DEFAULT_CUSTOM_RULES, DIFFICULTY_PRESETS, sanitizeCustomRules, type DifficultyId } from '../engine'
+import { sanitizeBindings } from '../input/bindings'
+import { DEFAULT_KEY_BINDINGS } from '../input/keyboard'
 import { BOARD_BACKGROUNDS, SNAKE_SKINS } from '../render/skins'
 import { DEFAULT_THEME, THEMES } from '../themes'
 import type { ScoreEntry, ScoreRepository, Settings, SettingsStore, SubmitResult } from './types'
@@ -11,9 +13,18 @@ export const DEFAULT_SETTINGS: Settings = {
     theme: DEFAULT_THEME,
     reducedMotion: false,
     difficulty: 'normal',
+    customRules: DEFAULT_CUSTOM_RULES,
     skin: 'classic',
     background: 'grid',
+    font: 'theme',
+    keyBindings: DEFAULT_KEY_BINDINGS,
     touchControls: 'auto',
+    controlScheme: 'dpad',
+    dpadSize: 'md',
+    handedness: 'right',
+    haptics: true,
+    soundOn: true,
+    volume: 0.5,
 }
 
 /** The part of localStorage we use. Injectable so tests (and the server) don't need a browser. */
@@ -59,10 +70,22 @@ export function sanitizeSettings(raw: unknown): Settings {
     return {
         theme: THEMES.some(t => t.id === r.theme) ? (r.theme as Settings['theme']) : d.theme,
         reducedMotion: typeof r.reducedMotion === 'boolean' ? r.reducedMotion : d.reducedMotion,
-        difficulty: typeof r.difficulty === 'string' && r.difficulty in DIFFICULTY_PRESETS ? (r.difficulty as DifficultyId) : d.difficulty,
+        difficulty:
+            r.difficulty === 'custom' || (typeof r.difficulty === 'string' && r.difficulty in DIFFICULTY_PRESETS)
+                ? (r.difficulty as Settings['difficulty'])
+                : d.difficulty,
+        customRules: sanitizeCustomRules(r.customRules),
         skin: typeof r.skin === 'string' && r.skin in SNAKE_SKINS ? (r.skin as Settings['skin']) : d.skin,
         background: typeof r.background === 'string' && r.background in BOARD_BACKGROUNDS ? (r.background as Settings['background']) : d.background,
+        font: r.font === 'clean' || r.font === 'mono' || r.font === 'theme' ? r.font : d.font,
+        keyBindings: sanitizeBindings(r.keyBindings),
         touchControls: r.touchControls === 'on' || r.touchControls === 'off' || r.touchControls === 'auto' ? r.touchControls : d.touchControls,
+        controlScheme: r.controlScheme === 'swipe' || r.controlScheme === 'dpad' ? r.controlScheme : d.controlScheme,
+        dpadSize: r.dpadSize === 'sm' || r.dpadSize === 'md' || r.dpadSize === 'lg' ? r.dpadSize : d.dpadSize,
+        handedness: r.handedness === 'left' || r.handedness === 'right' ? r.handedness : d.handedness,
+        haptics: typeof r.haptics === 'boolean' ? r.haptics : d.haptics,
+        soundOn: typeof r.soundOn === 'boolean' ? r.soundOn : d.soundOn,
+        volume: typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.min(1, Math.max(0, r.volume)) : d.volume,
     }
 }
 

@@ -12,6 +12,8 @@ const ARROWS: { dir: Direction; label: string; icon: React.ReactNode; area: stri
   { dir: "down", label: "Down", icon: <ChevronDown className="size-8" />, area: "col-start-2 row-start-3" },
 ]
 
+const ARROW_SIZE = { sm: "size-14", md: "size-16", lg: "size-20" } as const
+
 /** Which arrow a point is on, from its position relative to the pad's center. */
 function directionAt(dx: number, dy: number, deadZone: number): Direction | null {
   if (Math.hypot(dx, dy) < deadZone) return null
@@ -20,16 +22,19 @@ function directionAt(dx: number, dy: number, deadZone: number): Direction | null
 
 /**
  * On-screen D-pad for phones. Fires on `pointerdown` (no click delay), and a thumb can slide
- * from one arrow to another without lifting. Each arrow is 64px, above the 56px minimum.
+ * from one arrow to another without lifting. Arrows are 56 / 64 / 80px (the minimum is 56px).
  * Place it below the board, never over it.
  */
 export function TouchControls({
   onDirection,
   disabled = false,
+  size = "md",
   className,
 }: {
   onDirection: (dir: Direction) => void
   disabled?: boolean
+  /** Arrow size: sm 56px, md 64px, lg 80px (never under the 56px minimum). */
+  size?: "sm" | "md" | "lg"
   className?: string
 }) {
   const padRef = useRef<HTMLDivElement>(null)
@@ -88,7 +93,8 @@ export function TouchControls({
           data-active={active === a.dir}
           className={cn(
             a.area,
-            "pointer-events-none flex size-16 items-center justify-center rounded-md border-2 border-border-strong",
+            ARROW_SIZE[size],
+            "pointer-events-none flex items-center justify-center rounded-md border-2 border-border-strong",
             "bg-surface-raised text-fg shadow-pixel-sm transition-colors duration-fast",
             "data-[active=true]:bg-accent data-[active=true]:text-accent-contrast",
           )}
