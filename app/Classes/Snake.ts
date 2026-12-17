@@ -1,78 +1,49 @@
+import { CELL, type coor, type Direction } from "@/types/commonTypes"
+
 class Snake{
     pos:Array<coor>;
     dir:Direction;
     width:number;
     height:number
+    // Segments still to be added; each one keeps the tail in place for one move
+    private pendingGrowth = 0
+
     constructor(w:number, h:number){
-        this.pos=[{x:w/4, y:h/4}];
+        const startX = Math.floor(w/4/CELL)*CELL
+        const startY = Math.floor(h/4/CELL)*CELL
+        this.pos=[{x:startX, y:startY}];
         this.dir=[1,0];
         this.width = w;
         this.height = h
     }
-        
+
     getHeadPos():coor{
         return this.pos[0]
     }
-    getLastDir():Direction{
-        if(this.pos.length>1){
-            const n = this.pos.length;
-            if(this.pos[n-1].x == this.pos[n-2].x){
-                if(this.pos[n-1].y > this.pos[n-2].y){
-                    return [0,1];
-                }
-                else return [0,-1]
-            }
-            else{
-                if(this.pos[n-1].x>this.pos[n-2].x){
-                    return [-1,0]
-                }
-                else return [1,0]
-            }
-        }
-        else return this.dir
-    }
 
     move():void{
-        if(this.pos.length<2){
-            this.pos[0].x += this.dir[0]*10
-            this.pos[0].y += this.dir[1]*10
-        }
-        else{
-            const newPos = {
-                x: this.pos[0].x + this.dir[0]*10,
-                y: this.pos[0].y + this.dir[1]*10
-            }
-            this.pos.unshift(newPos);
-            this.pos.pop()
-        }
-        
-        
+        const head = this.getHeadPos()
+        this.pos.unshift({
+            x: head.x + this.dir[0]*CELL,
+            y: head.y + this.dir[1]*CELL
+        })
+        if(this.pendingGrowth > 0) this.pendingGrowth--
+        else this.pos.pop()
     }
 
+    // The snake grows by one segment on its next move
     increaseSize():void{
-        let d:Direction;
-        if(this.pos.length>1){
-            const n = this.pos.length;
-            if(this.pos[n-1].x == this.pos[n-2].x){
-                if(this.pos[n-1].y > this.pos[n-2].y) d = [0,1];
-                else d = [0,-1]
-            }
-            else{
-                if(this.pos[n-1].x>this.pos[n-2].x) d = [-1,0]
-                else d = [1,0] 
-            }
-        }
-        else d=this.dir
-        this.pos.push({
-            x:this.pos[this.pos.length-1].x-d[0],
-            y:this.pos[this.pos.length-1].y-d[1]
-        })
+        this.pendingGrowth++
     }
-    
+
+    occupies(c:coor):boolean{
+        return this.pos.some(p => p.x === c.x && p.y === c.y)
+    }
+
     gameOver():boolean{
         const currentLoc = this.getHeadPos()
-        if(currentLoc.x+10>this.width || currentLoc.x<0) return true;
-        else if(currentLoc.y+10>this.height || currentLoc.y<0) return true;
+        if(currentLoc.x+CELL>this.width || currentLoc.x<0) return true;
+        else if(currentLoc.y+CELL>this.height || currentLoc.y<0) return true;
         return identicalEle(this.pos)
     }
 }
