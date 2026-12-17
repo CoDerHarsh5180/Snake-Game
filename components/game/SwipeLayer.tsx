@@ -37,7 +37,11 @@ export function SwipeLayer({
       onPointerDown={(e) => {
         if (e.pointerType === "mouse") return
         start.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
-        e.currentTarget.setPointerCapture(e.pointerId)
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // The pointer is already gone; the swipe still works without capture.
+        }
       }}
       onPointerMove={track}
       onPointerUp={(e) => {

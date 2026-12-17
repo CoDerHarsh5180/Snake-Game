@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import type { Direction } from "@/lib/engine"
 import { cn } from "@/components/ui/cn"
@@ -42,6 +42,18 @@ export function TouchControls({
   const lastDir = useRef<Direction | null>(null)
   const [active, setActive] = useState<Direction | null>(null)
 
+  // Disabled (paused, game over, countdown) means no release may arrive: forget the finger.
+  const [wasDisabled, setWasDisabled] = useState(disabled)
+  if (wasDisabled !== disabled) {
+    setWasDisabled(disabled)
+    if (disabled) setActive(null)
+  }
+  useEffect(() => {
+    if (!disabled) return
+    pointer.current = null
+    lastDir.current = null
+  }, [disabled])
+
   const update = (e: React.PointerEvent) => {
     const rect = padRef.current?.getBoundingClientRect()
     if (!rect) return
@@ -71,10 +83,17 @@ export function TouchControls({
         className,
       )}
       onPointerDown={(e) => {
-        if (disabled || pointer.current !== null) return
+        if (disabled) return
         e.preventDefault() // no focus change, no text selection
+        // A new press always takes over. If a release event was lost (finger on the pad when the game
+        // ended or paused), the old pointer must not block the pad forever.
         pointer.current = e.pointerId
-        e.currentTarget.setPointerCapture(e.pointerId)
+        lastDir.current = null
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // The pointer is already gone; the press still counts without capture.
+        }
         update(e)
       }}
       onPointerMove={(e) => {

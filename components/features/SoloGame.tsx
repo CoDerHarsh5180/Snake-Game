@@ -121,8 +121,8 @@ function SoloBoard() {
   const maxHeight = Math.max(240, viewportH - (dpad ? 270 + DPAD_PX[settings.dpadSize] : 340))
 
   const touchSteer = (dir: Direction) => {
-    steer(dir)
-    vibrate(8)
+    // Buzz only for a turn the game accepted, not for repeats or reversals.
+    if (steer(dir)) vibrate(8)
   }
 
   const score = game.snakes[0].score

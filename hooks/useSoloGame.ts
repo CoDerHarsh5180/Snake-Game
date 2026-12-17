@@ -94,12 +94,15 @@ export function useSoloGame(config: GameConfig = DEFAULT_CONFIG, options: Option
         if (phase === 'paused') beginCountdown()
     }, [phase, beginCountdown])
 
-    /** Steer from any input source (D-pad, swipe). Same queue and no-reverse rule as the keyboard. */
+    /**
+     * Steer from any input source (D-pad, swipe). Same queue and no-reverse rule as the keyboard.
+     * Returns whether the turn was accepted (so callers can vibrate only for real turns).
+     */
     const steer = useCallback(
-        (dir: Direction) => {
-            if (phase !== 'running') return
+        (dir: Direction): boolean => {
+            if (phase !== 'running') return false
             const me = gameRef.current.snakes.find(s => s.id === LOCAL_PLAYER)
-            if (me) queue.push(dir, me.dir)
+            return me ? queue.push(dir, me.dir) : false
         },
         [phase, queue],
     )
