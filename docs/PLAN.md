@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (backend) next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -197,7 +197,8 @@ Online only, one player per device.
 
 - Define interfaces now: `SettingsStore`, `ScoreRepository`, `ProfileRepository`.
 - First implementation: `localStorage`. Later: an API implementation, with no UI changes.
-- Everyone starts as a **guest profile** (id, name, avatar, chosen skin). Sign-in later links it to an account.
+- Everyone starts as a **guest** who plays locally (no account needed). Signing up (email + username + password)
+  unlocks the global leaderboard, friends and rooms. Details and decisions: section 11.
 - Settings saved: theme, font, skin, background, difficulty / custom rules, key bindings,
   touch control type and layout, sound, reduced motion.
 
@@ -212,7 +213,9 @@ Online only, one player per device.
 | `/customize` | Skins, backgrounds, fonts, themes |
 | `/settings` | Controls, key bindings, sound, difficulty / rules |
 | `/leaderboard` | Leaderboard (local first, global later) |
-| `/profile/[id]`, `/friends` | Later |
+| `/signup`, `/login`, `/forgot-password` | Accounts (Phase 4) |
+| `/profile/[username]`, `/friends` | Phase 4 |
+| `/play/online` | Create or join a room by code (Phase 5) |
 | `/design` | Style guide |
 
 Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
@@ -225,8 +228,8 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 | 1 ✅ | Design system, in 4 sub-phases (below) | Style guide only |
 | 2 | Game components + menu, play, pause, game over, settings; keyboard pause rules; D-pad | Full single-player redesign |
 | 3 ✅ | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
-| 4 | Backend: accounts, global leaderboard, friends | Yes |
-| 5 | Online multiplayer on one shared board (real-time server) | Yes |
+| 4 | Backend (own Node server + Postgres): accounts, global leaderboard, friends, avatars. Steps in section 11 | Yes |
+| 5 | Online multiplayer on one shared board: Node game server, rooms with a code, up to 4 players | Yes |
 
 ### Phase 1 sub-phases
 
@@ -408,5 +411,94 @@ until it is asked for. All of this is shown on `/design` (`app/design/GameSectio
 - [x] Style guide: `/design` page
 - [x] Mobile support from the start, D-pad default
 - [x] Multiplayer: shared board only, online only, one player per device
-- [ ] Database / auth provider (decide in phase 4)
-- [ ] Real-time server technology (decide in phase 5)
+- [x] Backend: **our own Node server + Postgres** (Supabase dropped: its local stack needs ~9 GB of Docker images, and building auth ourselves is part of the learning)
+- [x] Server: a **separate Node server** (REST now, WebSockets + game loop in Phase 5), not Next.js route handlers
+- [x] Database access: **raw SQL** with a driver (`postgres` or `pg`) and plain `.sql` migration files, no ORM
+- [x] Auth tokens: **JWT**
+- [x] Server framework: **Express**
+- [ ] JWT details (recommended: short-lived access token + rotating refresh token in an httpOnly cookie, stored hashed in Postgres)
+- [ ] Where Postgres runs in development (native install on D:, Docker moved to D:, or a hosted free tier). C: has no free space.
+- [x] Accounts: **email + username + password**, guests play locally (section 11)
+- [ ] Login with email only, or also by username (recommended: email only first)
+- [ ] Email verification on signup (recommended: on)
+- [ ] Scores: trust-based first, or replay-verified from day one (recommended: payload shaped for replay from day one)
+- [ ] Real-time server technology (decide in phase 5; plain Node `ws`, PartyKit or Colyseus)
+
+## 11. Backend (Phase 4 and 5)
+
+Decisions from the backend discussion. Open items are in section 10.
+
+### Stack and approach
+
+- **Our own Node server** (TypeScript, **Express**) with **Postgres**. No Supabase or other backend-as-a-service.
+- **Raw SQL** through a Postgres driver, schema changes as numbered `.sql` migration files in the repo.
+- Authorization lives in **server code**: every route checks who the caller is and what they may touch.
+  (There is no Row Level Security layer doing it for us.)
+- The same server becomes the **game server** in Phase 5 (WebSockets + engine loop), so the web app and the
+  server share `lib/engine/`. That means npm workspaces (a small monorepo). Two deployables: the Next.js web
+  app and the Node server.
+- **Local-first.** The game works offline and as a guest. The existing `SettingsStore`, `ScoreRepository` and
+  `ProfileRepository` stay as the instant local cache (they are synchronous, which `useSyncExternalStore` needs).
+  A **sync layer** behind them talks to the API in the background, so screens do not change.
+
+### Environments and deployment
+
+- **Development:** a local Postgres on this machine. Its data is throwaway test data.
+- **Production:** a separate, hosted Postgres (managed service or a VPS). The same migration files build its
+  schema; local data is never copied to it.
+- The server reads the database from a `DATABASE_URL` environment variable, so the code does not change between
+  environments. Secrets (database URL, JWT secret) live in environment variables, never in the repo.
+- The Express server must be a **long-running process** (it keeps WebSockets open in Phase 5), so it goes on a
+  host that runs Node continuously, not on serverless functions. The Next.js web app can go on Vercel.
+
+### Accounts
+
+- **Email + username + password.** Passwords hashed with **argon2id** (never stored or logged in plain text).
+- **JWT** for logged-in requests. Recommended shape (open, section 10): access token valid ~15 minutes, kept in
+  memory by the web app; refresh token in an httpOnly cookie, stored **hashed** in a `refresh_tokens` table and
+  rotated on each use, so logout and "log out everywhere" work.
+- The **username** is the public identity: unique ignoring case, shown on leaderboards, used to find friends.
+  The **email is private**: never in a public response or another player's query.
+- Forgot password and email verification: single-use, expiring tokens stored hashed in Postgres, sent by email.
+  In development the email is printed to the server log; before real users, connect a sender (for example Resend).
+- Guests play locally only. Signing up unlocks the global leaderboard, friends and rooms, and uploads the
+  guest's local scores and settings so progress is not lost.
+- Rate-limit login, signup and reset routes.
+
+### Features
+
+| Feature | Design |
+|---|---|
+| Friends | `friendships` table: requester, addressee, status (`pending` / `accepted`). Find by exact username, send a request, the other user sees pending requests on load or refresh. No real-time. |
+| Leaderboard | One page, two tabs: Global, and Friends (accepted friends plus yourself). Per difficulty. Custom rules get no board (same as local). |
+| Avatars | `avatar_id` points to a fixed list of images we ship (data object, like skins). One placeholder for everyone for now. Users cannot upload their own. |
+| Rooms | Host creates a room and gets a short code; others join with it; max 4 players. Rooms are live state in the **game server's memory**, not the database. Only finished match results go to Postgres. |
+
+### Scores and cheating
+
+The engine is deterministic, so the server can **replay** a game from `{config, seed, input log}` and compute the
+score itself. Recommended: shape the submit payload for replay from day one, even if the first version trusts
+the score. Upgrading to verification then needs no payload change.
+
+### Real-time (Phase 5)
+
+The Node server runs the engine on a loop and keeps WebSockets open; it checks the player's JWT when the socket
+connects.
+
+### Build order (Phase 4)
+
+1. Postgres running locally, the server skeleton (health route, DB connection, migration runner), workspaces.
+2. Schema: `users`, then `refresh_tokens`, `scores`.
+3. Sign up, log in, refresh, log out; claim the username at signup.
+4. Email verification and forgot password.
+5. Score submission and global leaderboard; the web app's sync layer.
+6. Avatar column and placeholder image.
+7. Friends: find, request, accept, friends leaderboard.
+8. Settings sync across devices.
+Then Phase 5: WebSockets, game loop and rooms on the same server.
+
+### How we work on it
+
+Learning project: the person building it writes the parts worth learning (schema, SQL, auth flow, routes,
+friend queries). The assistant explains the concept first, sets a small task, then reviews. The assistant writes
+the repetitive plumbing and explains it. No deadline.
