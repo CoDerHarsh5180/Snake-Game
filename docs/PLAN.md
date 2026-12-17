@@ -263,6 +263,8 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 
 - `styles/`: `primitives.css` (Radix Colors dark scales), `fonts.css`, `motion.css`, `layers.css`,
   `themes/arcade.css` (semantic + game tokens, scoped to `:root, [data-theme="arcade"]`).
+  `themes/neon-synthwave.css` (second theme: purple night, pink/cyan neon, blurred glows instead of pixel shadows;
+  scoped to `[data-theme="neon-synthwave"]`, registered in `lib/themes.ts`, shown via the `/design` switcher).
   `app/globals.css` imports them and maps tokens to Tailwind in `@theme inline`.
 - Tailwind names: text colors are `text-fg` / `text-fg-muted`; surfaces `bg-surface` / `bg-surface-raised`;
   shadows `shadow-pixel`, `shadow-glow`; layers `z-board|hud|overlay|modal|toast`; fonts `font-display|body|mono`.

@@ -6,7 +6,7 @@ import { cn } from "./cn"
 
 /** Radix Accordion root: pass type="single" (optionally collapsible) or type="multiple". */
 export function Accordion({ className, ...props }: React.ComponentProps<typeof RadixAccordion.Root>) {
-  return <RadixAccordion.Root className={cn("border-2 border-border-strong bg-surface-raised", className)} {...props} />
+  return <RadixAccordion.Root className={cn("rounded-md overflow-hidden border-2 border-border-strong bg-surface-raised", className)} {...props} />
 }
 
 /** Height animates with CSS keyframes (Radix exposes the content height as a CSS variable). */

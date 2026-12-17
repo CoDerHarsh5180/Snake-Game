@@ -7,6 +7,7 @@ export type ThemeDef = {
 
 export const THEMES = [
   { id: "arcade", name: "Retro Arcade", colorScheme: "dark" },
+  { id: "neon-synthwave", name: "Neon Synthwave", colorScheme: "dark" },
 ] as const satisfies readonly ThemeDef[]
 
 export type ThemeId = (typeof THEMES)[number]["id"]

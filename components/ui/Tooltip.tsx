@@ -33,7 +33,7 @@ export function Tooltip({
                   animate="visible"
                   exit="exit"
                   className={cn(
-                    "z-toast bg-fg text-surface px-2 py-1 font-body text-sm border-2 border-border-strong",
+                    "z-toast rounded-md bg-fg text-surface px-2 py-1 font-body text-sm border-2 border-border-strong",
                     className,
                   )}
                 >

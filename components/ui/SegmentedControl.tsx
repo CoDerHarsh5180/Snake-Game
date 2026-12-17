@@ -34,7 +34,7 @@ export function SegmentedControl({
       // Radix reports "" when the active item is clicked again; a segmented control can't be empty.
       onValueChange={(next) => next && setCurrent(next)}
       aria-label={ariaLabel}
-      className={cn("inline-flex flex-wrap border-2 border-border-strong bg-surface p-0.5", className)}
+      className={cn("inline-flex flex-wrap rounded-md border-2 border-border-strong bg-surface p-0.5", className)}
     >
       {options.map((o) => (
         <ToggleGroup.Item

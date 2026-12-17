@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "./cn"
 
 const avatar = cva(
-  "inline-flex shrink-0 items-center justify-center overflow-hidden bg-surface-raised border-2 border-border-strong font-display uppercase text-fg",
+  "inline-flex shrink-0 rounded-md items-center justify-center overflow-hidden bg-surface-raised border-2 border-border-strong font-display uppercase text-fg",
   {
     variants: { size: { sm: "size-8 text-[10px]", md: "size-12 text-xs", lg: "size-20 text-base" } },
     defaultVariants: { size: "md" },

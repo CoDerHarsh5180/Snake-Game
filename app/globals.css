@@ -5,6 +5,7 @@
 @import "../styles/layers.css";
 @import "../styles/animations.css";
 @import "../styles/themes/arcade.css";
+@import "../styles/themes/neon-synthwave.css";
 
 /* Components use these semantic and game tokens only. Never raw palette colors. */
 @theme inline {
@@ -43,10 +44,10 @@
   --shadow-pixel-sm: var(--elev-pixel-sm);
   --shadow-glow: var(--elev-glow);
 
-  /* Pixel look: sharp corners */
-  --radius-sm: 0px;
-  --radius-md: 2px;
-  --radius-lg: 4px;
+  /* Corner radii come from the active theme (--r-*) */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
 
 }
 

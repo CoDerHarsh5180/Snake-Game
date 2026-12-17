@@ -14,7 +14,7 @@ export function Toggle({
   const control = (
     <Switch.Root
       className={cn(
-        "flex h-7 w-12 shrink-0 items-center p-0.5 cursor-pointer bg-surface border-2 border-border-strong",
+        "flex h-7 w-12 shrink-0 rounded-lg items-center p-0.5 cursor-pointer bg-surface border-2 border-border-strong",
         "transition-colors duration-fast data-[state=checked]:bg-accent data-[state=checked]:justify-end",
         "data-[disabled]:opacity-50 data-[disabled]:pointer-events-none",
         className,

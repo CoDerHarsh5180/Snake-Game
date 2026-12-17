@@ -1,0 +1,49 @@
+/* Theme: neon synthwave (dark). Deep purple night, hot pink + cyan neon, soft glows instead
+   of hard pixel shadows. Overrides semantic + game tokens only. */
+[data-theme="neon-synthwave"] {
+  /* Semantic */
+  --surface: color-mix(in oklab, var(--purple-1) 70%, black);
+  --surface-raised: var(--purple-3);
+  --fg: var(--purple-12);
+  --fg-muted: var(--purple-11);
+  --accent: var(--pink-9);
+  --accent-hover: var(--pink-10);
+  --accent-contrast: var(--purple-1);
+  --danger: var(--red-9);
+  --danger-contrast: var(--purple-1);
+  --success: var(--cyan-10);
+  --success-contrast: var(--purple-1);
+  --warning: var(--yellow-9);
+  --warning-contrast: var(--purple-1);
+  --border: var(--purple-7);
+  --border-strong: var(--pink-8);
+  --focus-ring: var(--cyan-10);
+
+  /* Game */
+  --board-bg: color-mix(in oklab, var(--purple-1) 50%, black);
+  --board-grid: color-mix(in oklab, var(--purple-5) 70%, transparent);
+  --food: var(--yellow-9);
+  --food-special: var(--cyan-10);
+  --hud-text: var(--cyan-11);
+  --player-1: var(--pink-9);
+  --player-2: var(--cyan-9);
+  --player-3: var(--yellow-9);
+  --player-4: var(--grass-9);
+  --ghost-opacity: 0.35;
+
+  /* Fonts: re-point the three roles to this theme's faces */
+  --ff-display: var(--font-face-neon-display), ui-sans-serif, system-ui, sans-serif;
+  --ff-body: var(--font-face-neon-body), ui-sans-serif, system-ui, sans-serif;
+  --ff-mono: var(--font-face-neon-mono), ui-monospace, monospace;
+
+  /* Shape: rounded corners */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+
+  /* Shadow / glow: soft neon bloom, no hard offsets */
+  --elev-pixel: 0 0 14px color-mix(in oklab, var(--accent) 55%, transparent);
+  --elev-pixel-sm: 0 0 7px color-mix(in oklab, var(--accent) 50%, transparent);
+  --elev-glow: 0 0 18px color-mix(in oklab, var(--accent) 70%, transparent),
+    0 0 40px color-mix(in oklab, var(--player-2) 30%, transparent);
+}

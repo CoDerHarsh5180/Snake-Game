@@ -8,7 +8,7 @@ import { cn } from "./cn"
 export const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2 select-none whitespace-nowrap",
-    "font-display uppercase tracking-wide border-2 border-transparent",
+    "rounded-md font-display uppercase tracking-wide border-2 border-transparent",
     "transition-colors duration-fast cursor-pointer",
     "active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
     "disabled:opacity-50 disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:pointer-events-none",

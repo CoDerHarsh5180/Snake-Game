@@ -1,6 +1,6 @@
 /* Primitives: raw palette from Radix Colors (12-step scales). Components never use these
    directly; only theme files (styles/themes/*) map them to semantic and game tokens.
-   Only dark scales are imported: the arcade theme is dark. Radix scopes dark scales to
+   Only dark scales are imported: the arcade and neon-synthwave themes are dark. Radix scopes dark scales to
    `.dark-theme`, so <html> carries that class for dark themes (see lib/themes.ts). */
 @import "@radix-ui/colors/slate-dark.css";
 @import "@radix-ui/colors/grass-dark.css";
@@ -8,3 +8,5 @@
 @import "@radix-ui/colors/amber-dark.css";
 @import "@radix-ui/colors/cyan-dark.css";
 @import "@radix-ui/colors/pink-dark.css";
+@import "@radix-ui/colors/purple-dark.css";
+@import "@radix-ui/colors/yellow-dark.css";

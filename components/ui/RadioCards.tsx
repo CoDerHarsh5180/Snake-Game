@@ -26,7 +26,7 @@ export function RadioCards({
           key={o.value}
           value={o.value}
           className={cn(
-            "flex flex-col gap-2 p-4 text-left cursor-pointer bg-surface-raised border-2 border-border",
+            "flex flex-col gap-2 rounded-lg p-4 text-left cursor-pointer bg-surface-raised border-2 border-border",
             "transition-colors duration-fast hover:border-border-strong",
             "data-[state=checked]:border-accent data-[state=checked]:shadow-glow",
             "data-[disabled]:opacity-50 data-[disabled]:pointer-events-none",

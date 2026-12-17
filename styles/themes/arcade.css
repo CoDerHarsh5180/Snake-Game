@@ -32,6 +32,11 @@
   --player-4: var(--pink-9);
   --ghost-opacity: 0.4;
 
+  /* Shape: sharp pixel corners */
+  --r-sm: 0px;
+  --r-md: 2px;
+  --r-lg: 4px;
+
   /* Shadow / glow: hard pixel offsets, no blur */
   --elev-pixel: 4px 4px 0 0 var(--border-strong);
   --elev-pixel-sm: 2px 2px 0 0 var(--border-strong);

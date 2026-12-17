@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "./cn"
 
-const card = cva("bg-surface-raised text-fg border-2", {
+const card = cva("rounded-lg bg-surface-raised text-fg border-2", {
   variants: {
     variant: {
       raised: "border-border-strong shadow-pixel",
