@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: planning, no code written yet. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2 next. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -31,8 +31,8 @@ Out of scope:
 - **Grid units only.** The board is `cols x rows` cells. No pixels in the engine (today's `CELL = 10`
   and 400x400 board get removed). The renderer works out the cell size from the screen.
 - **Driven by `GameConfig`.** Nothing about the rules is hard-coded.
-- **Any number of snakes.** `Board` holds `snakes[]`; each snake has `id`, `score`, `skinId`,
-  `alive`, `inputSourceId`.
+- **Any number of snakes.** `GameState` holds `snakes[]`; each snake has `id` (`p1`, `p2`, ...),
+  `body`, `dir`, `score`, `alive`. Skins are mapped to snake ids outside the engine.
 - **Deterministic.** Seeded random number generator; same seed + same inputs = same game.
   Needed for the online server, replays and checking scores.
 - **Pure step function.** `step(state, inputs) -> state` (or an equivalent class method),
@@ -58,12 +58,13 @@ Out of scope:
 | `foodTypes` | normal, bonus, ... | Later |
 | `startLength` | number | |
 | `winCondition` | timeLimit / targetScore / lastAlive / none (solo) | |
-| `onDeath` | eliminated / respawn (with penalty) | |
 | `spawn` | fair preset positions | Spread around the board |
-| `seed` | number | Deterministic food |
 
 **Difficulty levels are just named `GameConfig` presets** (Easy, Normal, Hard, Insane),
 plus **Custom**, where the player sets each option.
+
+The random **seed** is not part of `GameConfig`: it is passed to `createGame(config, seed)`
+per match (from `newSeed()` on the client or server).
 
 ## 2. Design tokens
 
@@ -220,16 +221,107 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 
 | Phase | Work | Visible change |
 |---|---|---|
-| 0 | Engine: grid units, `GameConfig`, `snakes[]`, seeded RNG, step function, input sources | None |
-| 1 | Install Radix Primitives + Radix Colors, tokens, first theme, UI primitives (Radix wrappers), `/design` page | Style guide only |
+| 0 ✅ | Engine: grid units, `GameConfig`, `snakes[]`, seeded RNG, step function, input sources | None |
+| 1 ✅ | Design system, in 4 sub-phases (below) | Style guide only |
 | 2 | Game components + menu, play, pause, game over, settings; keyboard pause rules; D-pad | Full single-player redesign |
 | 3 | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
 | 4 | Backend: accounts, global leaderboard, friends | Yes |
 | 5 | Online multiplayer on one shared board (real-time server) | Yes |
 
-## 9. Open decisions
+### Phase 1 sub-phases
 
-- [ ] Visual style for the first theme: retro pixel arcade (recommended), neon synthwave, clean minimal, other
+- **1A Foundations (done):** install `radix-ui`, `@radix-ui/colors`, `motion`, `class-variance-authority`, `clsx`,
+  `tailwind-merge`; tokens in `styles/` (primitives, semantic, game, motion, z-index) mapped via `@theme`;
+  fonts; first theme; `lib/themes.ts`; `lib/motion.ts` + root `MotionConfig`; ESLint rule limiting `radix-ui`
+  to `components/ui/**`; test against raw palette colors.
+- **1B Static primitives (done):** `cn()`, Button, IconButton, Card, Badge, Kbd, Stack/Grid, Spinner, Skeleton,
+  ColorSwatch, Input, Label, VisuallyHidden; `/design` skeleton with token sections.
+- **1C Radix wrappers + animation (done):** Dialog, AlertDialog, Tooltip, DropdownMenu, Select, Toast, Tabs,
+  Accordion, SegmentedControl, RadioCards, Toggle, Slider, Avatar, ScrollArea; check portaled content
+  against the focus rule in `lib/input/keyboard.ts`.
+- **1D Polish and verification (done):** layout components, finish `/design`, reduced-motion and AA contrast checks,
+  mobile width, lint/test/build, update this doc.
+
+### Animation (Motion)
+
+- Package `motion` (formerly Framer Motion), imported from `motion/react`.
+- Shared presets in `lib/motion.ts`, mirroring the CSS motion tokens.
+- One root `MotionConfig`: `reducedMotion="user"`; `"always"` when the in-app setting is on.
+- Used only in `components/ui/` and screen transitions. Radix overlays use `AnimatePresence` + `forceMount`.
+- Never in the engine or canvas renderer.
+
+## 9. Where the code lives (Phase 0)
+
+- `lib/engine/`: `types.ts`, `config.ts` (defaults + validation), `presets.ts`, `rng.ts`,
+  `create.ts`, `step.ts` (tick order documented at the top), `rules/` (movement, collision,
+  food, spawn, speed, win, turns). Tests in `lib/engine/__tests__/`.
+- `lib/input/`: `directionQueue.ts` (turn queue + no-reverse), `keyboard.ts` (bindings, focus rule).
+- `hooks/`: `useGameLoop.ts` (timer), `useSoloGame.ts` (engine + loop + keys + pause rules).
+- Run tests with `npm test` (Vitest).
+
+## 9b. Where the code lives (Phase 1A)
+
+- `styles/`: `primitives.css` (Radix Colors dark scales), `fonts.css`, `motion.css`, `layers.css`,
+  `themes/arcade.css` (semantic + game tokens, scoped to `:root, [data-theme="arcade"]`).
+  `app/globals.css` imports them and maps tokens to Tailwind in `@theme inline`.
+- Tailwind names: text colors are `text-fg` / `text-fg-muted`; surfaces `bg-surface` / `bg-surface-raised`;
+  shadows `shadow-pixel`, `shadow-glow`; layers `z-board|hud|overlay|modal|toast`; fonts `font-display|body|mono`.
+- Runtime CSS variables that Tailwind re-exports use distinct names (`--ff-*`, `--elev-*`) to avoid
+  self-referencing variables.
+- Radix Colors scopes dark scales to `.dark-theme`, so `<html>` carries it for dark themes
+  (`themeClassName()` in `lib/themes.ts`). A light theme later needs the light scale imports too.
+- Fonts (`next/font/google`): Press Start 2P (display), Pixelify Sans (body), VT323 (mono).
+- `lib/themes.ts` (registry), `lib/motion.ts` (Motion presets), `components/providers/MotionProvider.tsx`.
+- Guardrails: ESLint blocks `radix-ui` / `@radix-ui/*` outside `components/ui/**`;
+  `lib/__tests__/designRules.test.ts` fails on raw palette classes or hex colors in `components/` and `app/`
+  (`app/game/page.tsx` is allow-listed until the Phase 2 rebuild; remove it from `LEGACY` then).
+
+## 9c. Where the code lives (Phase 1B)
+
+- `components/ui/`: `cn.ts` (class merge, knows our token names), Button (Motion `whileTap`; `asChild` uses
+  Radix Slot), IconButton (requires `aria-label`), Card, Badge, Kbd, Stack/Grid, Spinner, Skeleton,
+  ColorSwatch, Input, Label and VisuallyHidden (Radix). Variants use `class-variance-authority`.
+- Added `--success-contrast` and `--warning-contrast` tokens for Badge text.
+- `/design` (`app/design/`): `DesignShell` (page-local theme switcher + reduced-motion toggle),
+  `TokenSections` (colors, type, radii, shadows, motion demo, layers), `PrimitiveSections`.
+  New UI components get a section in `PrimitiveSections` (or a new file next to it).
+
+## 9d. Where the code lives (Phase 1C)
+
+- `components/ui/`: Dialog, AlertDialog, Tooltip, DropdownMenu, Toast (`ToastProvider` is mounted in
+  `app/layout.tsx`; call `useToast().toast({ title })`), Select, Tabs, Accordion, SegmentedControl,
+  RadioCards, Toggle, Slider, Avatar, ScrollArea, Reveal. Shared: `useControllable.ts`, `surface.ts`.
+- **Animation pattern:** Radix unmounts closed content at once, so Dialog, AlertDialog, DropdownMenu and
+  Tooltip track `open` themselves and render content with `forceMount` inside `AnimatePresence` (Motion
+  exit animations). Toast uses `AnimatePresence` too. Tabs and SegmentedControl use a shared `layoutId`
+  indicator; Toggle uses `layout`.
+- **Exception:** Select and Accordion animate with CSS keyframes (`styles/animations.css`, utilities
+  `animate-pop-in|pop-out|accordion-down|up`). Radix Select has no `forceMount`, and Accordion height comes
+  from a Radix CSS variable. Durations still use the motion tokens, so reduced motion applies.
+- **Focus rule:** portaled content carries `role="dialog" | "alertdialog" | "menu" | "listbox"`, so
+  `isGameInputBlocked` ignores game keys while open. Dialog/menu content stays in the DOM during its short
+  exit animation, so the key that closes it (Esc) is not also read as a game key.
+- `/design` page: `InteractiveSections.tsx`. `DesignShell` now sets `data-theme` / `data-reduced-motion`
+  on `<html>` so portaled overlays follow the preview.
+- Known dev quirk: when `app/globals.css` or `styles/*` gains new tokens or utilities, a running
+  `next dev` can serve stale CSS; touch `globals.css` or restart the server.
+
+## 9e. Where the code lives (Phase 1D)
+
+- `components/ui/`: AppShell, NavBar (`next/link`, highlights the current path or `activeHref`),
+  PageHeader, ScreenCenter. `/design` shows them in `LayoutSections.tsx`.
+- **Checked on `/design`:** all 20 text / UI / board color pairs meet WCAG AA (text 4.5:1, UI 3:1);
+  every focusable control shows a focus ring; reduced motion (OS or in-app toggle) drops scale/slide
+  movement and keeps opacity fades; no horizontal overflow at 375px and no tap target under 28px.
+- **Phase 2 to-dos carried over:** wire the in-app reduced-motion setting to `MotionProvider` through
+  `SettingsStore`; persist the theme and set it before first paint (no flash); rebuild `app/game/page.tsx`
+  with these components and remove it from `LEGACY` in `lib/__tests__/designRules.test.ts`;
+  touch targets for the D-pad must be at least 56px (the current `lg` Button is 56px tall).
+
+## 10. Open decisions
+
+- [x] Visual style for the first theme: **retro pixel arcade** (pixel display font, dark surfaces, bright green accent, board glow)
+- [x] Animation: Motion (`motion/react`)
 - [x] Renderer: Canvas
 - [x] UI library: Radix Primitives + Radix Colors (not Radix Themes), wrapped in `components/ui/`
 - [x] Style guide: `/design` page

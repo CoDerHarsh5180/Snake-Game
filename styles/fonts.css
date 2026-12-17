@@ -1,0 +1,7 @@
+/* Font roles. next/font injects --font-face-* on <html>; a future [data-font] block
+   only has to re-point these three variables. */
+:root {
+  --ff-display: var(--font-face-display), ui-monospace, monospace;
+  --ff-body: var(--font-face-body), ui-sans-serif, system-ui, sans-serif;
+  --ff-mono: var(--font-face-mono), ui-monospace, monospace;
+}

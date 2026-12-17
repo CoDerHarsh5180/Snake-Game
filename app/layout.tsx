@@ -1,14 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Press_Start_2P, Pixelify_Sans, VT323 } from "next/font/google";
+import { MotionProvider } from "@/components/providers/MotionProvider";
+import { ToastProvider } from "@/components/ui/Toast";
+import { DEFAULT_THEME, themeClassName } from "@/lib/themes";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Font roles: display (titles, scores), body, mono (numbers).
+const display = Press_Start_2P({
+  variable: "--font-face-display",
+  weight: "400",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const body = Pixelify_Sans({
+  variable: "--font-face-body",
+  subsets: ["latin"],
+});
+
+const mono = VT323({
+  variable: "--font-face-mono",
+  weight: "400",
   subsets: ["latin"],
 });
 
@@ -25,9 +36,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme={DEFAULT_THEME}
+      className={`${display.variable} ${body.variable} ${mono.variable} ${themeClassName(DEFAULT_THEME)} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <MotionProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </MotionProvider>
+      </body>
     </html>
   );
 }

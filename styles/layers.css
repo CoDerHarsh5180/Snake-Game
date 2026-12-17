@@ -1,0 +1,8 @@
+/* z-index layers: board < HUD < overlay < modal < toast */
+:root {
+  --z-board: 0;
+  --z-hud: 10;
+  --z-overlay: 20;
+  --z-modal: 30;
+  --z-toast: 40;
+}

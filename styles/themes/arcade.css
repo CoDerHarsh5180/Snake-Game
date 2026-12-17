@@ -1,0 +1,39 @@
+/* Theme: retro pixel arcade (dark). Overrides semantic + game tokens only.
+   A new theme is a new file like this one. */
+:root,
+[data-theme="arcade"] {
+  /* Semantic */
+  --surface: var(--slate-1);
+  --surface-raised: var(--slate-3);
+  --fg: var(--slate-12);
+  --fg-muted: var(--slate-11);
+  --accent: var(--grass-9);
+  --accent-hover: var(--grass-10);
+  --accent-contrast: var(--slate-1);
+  --danger: var(--red-9);
+  --danger-contrast: var(--slate-1);
+  --success: var(--grass-11);
+  --success-contrast: var(--slate-1);
+  --warning: var(--amber-9);
+  --warning-contrast: var(--slate-1);
+  --border: var(--slate-7);
+  --border-strong: var(--slate-8);
+  --focus-ring: var(--cyan-10);
+
+  /* Game */
+  --board-bg: color-mix(in oklab, var(--slate-1) 60%, black);
+  --board-grid: var(--slate-4);
+  --food: var(--red-9);
+  --food-special: var(--amber-9);
+  --hud-text: var(--grass-11);
+  --player-1: var(--grass-9);
+  --player-2: var(--cyan-9);
+  --player-3: var(--amber-9);
+  --player-4: var(--pink-9);
+  --ghost-opacity: 0.4;
+
+  /* Shadow / glow: hard pixel offsets, no blur */
+  --elev-pixel: 4px 4px 0 0 var(--border-strong);
+  --elev-pixel-sm: 2px 2px 0 0 var(--border-strong);
+  --elev-glow: 0 0 12px color-mix(in oklab, var(--accent) 60%, transparent);
+}

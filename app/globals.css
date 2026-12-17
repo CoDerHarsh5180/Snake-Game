@@ -1,26 +1,78 @@
 @import "tailwindcss";
+@import "../styles/primitives.css";
+@import "../styles/fonts.css";
+@import "../styles/motion.css";
+@import "../styles/layers.css";
+@import "../styles/animations.css";
+@import "../styles/themes/arcade.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Components use these semantic and game tokens only. Never raw palette colors. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-danger: var(--danger);
+  --color-danger-contrast: var(--danger-contrast);
+  --color-success: var(--success);
+  --color-success-contrast: var(--success-contrast);
+  --color-warning: var(--warning);
+  --color-warning-contrast: var(--warning-contrast);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-focus-ring: var(--focus-ring);
+
+  --color-board-bg: var(--board-bg);
+  --color-board-grid: var(--board-grid);
+  --color-food: var(--food);
+  --color-food-special: var(--food-special);
+  --color-hud-text: var(--hud-text);
+  --color-player-1: var(--player-1);
+  --color-player-2: var(--player-2);
+  --color-player-3: var(--player-3);
+  --color-player-4: var(--player-4);
+
+  --font-display: var(--ff-display);
+  --font-body: var(--ff-body);
+  --font-mono: var(--ff-mono);
+
+  --shadow-pixel: var(--elev-pixel);
+  --shadow-pixel-sm: var(--elev-pixel-sm);
+  --shadow-glow: var(--elev-glow);
+
+  /* Pixel look: sharp corners */
+  --radius-sm: 0px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+@utility z-board { z-index: var(--z-board); }
+@utility z-hud { z-index: var(--z-hud); }
+@utility z-overlay { z-index: var(--z-overlay); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-toast { z-index: var(--z-toast); }
+
+@utility animate-pop-in { animation: pop-in var(--duration-base) var(--ease-out); }
+@utility animate-pop-out { animation: pop-out var(--duration-fast) var(--ease-out) forwards; }
+@utility animate-accordion-down { animation: accordion-down var(--duration-base) var(--ease-out); }
+@utility animate-accordion-up { animation: accordion-up var(--duration-base) var(--ease-out); }
+
+/* Duration utilities driven by motion tokens (so reduced motion applies everywhere). */
+@utility duration-fast { transition-duration: var(--duration-fast); }
+@utility duration-base { transition-duration: var(--duration-base); }
+@utility duration-slow { transition-duration: var(--duration-slow); }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: var(--ff-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }

@@ -1,0 +1,25 @@
+/* Motion tokens for CSS transitions. lib/motion.ts mirrors these values for the Motion
+   library. Reduced motion: the OS setting or the in-app [data-reduced-motion] attribute. */
+:root {
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Stepped easing suits the pixel look. */
+  --ease-steps: steps(4, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-base: 0.01ms;
+    --duration-slow: 0.01ms;
+  }
+}
+
+[data-reduced-motion="true"] {
+  --duration-fast: 0.01ms;
+  --duration-base: 0.01ms;
+  --duration-slow: 0.01ms;
+}
