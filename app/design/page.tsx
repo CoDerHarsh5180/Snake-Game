@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { DesignShell } from "./DesignShell"
+import { GameSections } from "./GameSections"
 import { InteractiveSections } from "./InteractiveSections"
 import { LayoutSections } from "./LayoutSections"
 import { PrimitiveSections } from "./PrimitiveSections"
@@ -15,6 +16,7 @@ export default function DesignPage() {
       <PrimitiveSections />
       <InteractiveSections />
       <LayoutSections />
+      <GameSections />
     </DesignShell>
   )
 }

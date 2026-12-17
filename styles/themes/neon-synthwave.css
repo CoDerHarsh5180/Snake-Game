@@ -31,6 +31,13 @@
   --player-4: var(--grass-9);
   --ghost-opacity: 0.35;
 
+  /* Snake look (see arcade.css): rounded, connected, glowing, gliding */
+  --snake-corner: 0.5;
+  --snake-gap: 0.12;
+  --snake-connected: 1;
+  --snake-glide: 1;
+  --snake-glow: 14;
+
   /* Fonts: re-point the three roles to this theme's faces */
   --ff-display: var(--font-face-neon-display), ui-sans-serif, system-ui, sans-serif;
   --ff-body: var(--font-face-neon-body), ui-sans-serif, system-ui, sans-serif;

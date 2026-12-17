@@ -32,6 +32,16 @@
   --player-4: var(--pink-9);
   --ghost-opacity: 0.4;
 
+  /* Snake look: how the renderer draws any skin in this theme.
+     corner 0-0.5 (fraction of the segment), gap = inset per segment (fraction of a cell),
+     connected 1 = bridges between segments (a solid tube), glide 1 = smooth movement
+     between ticks, glow = blur in px. */
+  --snake-corner: 0;
+  --snake-gap: 0.08;
+  --snake-connected: 0;
+  --snake-glide: 0;
+  --snake-glow: 0;
+
   /* Shape: sharp pixel corners */
   --r-sm: 0px;
   --r-md: 2px;

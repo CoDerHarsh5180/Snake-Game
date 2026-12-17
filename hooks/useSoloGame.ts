@@ -1,34 +1,49 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { createGame, DEFAULT_CONFIG, newSeed, step, type GameConfig, type GameState } from '@/lib/engine'
+import { createGame, DEFAULT_CONFIG, newSeed, step, type Direction, type GameConfig, type GameState } from '@/lib/engine'
 import { DirectionQueue } from '@/lib/input/directionQueue'
 import { DEFAULT_KEY_BINDINGS, getKeyAction, type KeyBindings } from '@/lib/input/keyboard'
+import { useCountdown } from './useCountdown'
 import { useGameLoop } from './useGameLoop'
 
+/**
+ * ready     before the first start (waiting for Space / Start)
+ * countdown 3-2-1 after start, resume or restart; the board is frozen
+ * running   the game loop is ticking
+ * paused    pause menu open
+ * over      the snake died
+ */
+export type SoloPhase = 'ready' | 'countdown' | 'running' | 'paused' | 'over'
+
 interface Options {
-    /** The game only runs while active (e.g. once the page has mounted). */
-    active?: boolean
     bindings?: KeyBindings
+    /** Called once when the game ends, with the final state. */
+    onGameOver?: (final: GameState) => void
 }
 
 /** The local player's snake. One device always controls exactly one snake. */
 const LOCAL_PLAYER = 'p1'
 
 /**
- * Runs a single-player game: engine + game loop + keyboard input + pause rules.
- * Pause: Space / Esc / P. Space restarts after game over. Auto-pauses when the
- * tab is hidden or the window loses focus.
+ * Runs a single-player game: engine + game loop + keyboard / D-pad input + pause rules.
+ *
+ * Keys: arrows / WASD steer. Space starts from `ready`, restarts after game over, and pauses or
+ * resumes otherwise; Esc and P pause or resume. A resume (or start, or restart) shows a 3-2-1
+ * countdown first. The game auto-pauses when the tab is hidden or the window loses focus.
  */
 export function useSoloGame(config: GameConfig = DEFAULT_CONFIG, options: Options = {}) {
-    const { active = true, bindings = DEFAULT_KEY_BINDINGS } = options
+    const { bindings = DEFAULT_KEY_BINDINGS, onGameOver } = options
 
     const [game, setGame] = useState<GameState>(() => createGame(config, newSeed()))
-    const [paused, setPaused] = useState(false)
+    const [phase, setPhase] = useState<SoloPhase>('ready')
     // Source of truth between renders, so two ticks never read a stale state
     const gameRef = useRef(game)
     const [queue] = useState(() => new DirectionQueue())
+    const overRef = useRef(onGameOver)
+    useEffect(() => {
+        overRef.current = onGameOver
+    })
 
-    const over = game.status === 'over'
-    const running = active && !paused && !over
+    const countdown = useCountdown({ onDone: () => setPhase('running') })
 
     useGameLoop(
         () => {
@@ -36,42 +51,74 @@ export function useSoloGame(config: GameConfig = DEFAULT_CONFIG, options: Option
             const next = step(gameRef.current, { [LOCAL_PLAYER]: turn })
             gameRef.current = next
             setGame(next)
+            if (next.status === 'over') {
+                setPhase('over')
+                overRef.current?.(next)
+            }
         },
         game.tickMs,
-        running,
+        phase === 'running',
     )
 
-    // Turns pressed while paused or after game over are dropped
+    // Turns pressed while not running are dropped
     useEffect(() => {
-        if (!running) queue.clear()
-    }, [running, queue])
+        if (phase !== 'running') queue.clear()
+    }, [phase, queue])
 
+    const beginCountdown = useCallback(() => {
+        setPhase('countdown')
+        countdown.start()
+    }, [countdown])
+
+    /** From `ready`: start the first game. */
+    const start = useCallback(() => {
+        if (phase === 'ready') beginCountdown()
+    }, [phase, beginCountdown])
+
+    /** A fresh game (new seed), after a countdown. */
     const restart = useCallback(() => {
         const g = createGame(config, newSeed())
         gameRef.current = g
         queue.clear()
         setGame(g)
-        setPaused(false)
-    }, [config, queue])
+        beginCountdown()
+    }, [config, queue, beginCountdown])
 
-    const togglePause = useCallback(() => {
-        if (gameRef.current.status === 'over') return
-        setPaused(p => !p)
-    }, [])
+    const pause = useCallback(() => {
+        if (phase !== 'running' && phase !== 'countdown') return
+        countdown.cancel()
+        setPhase('paused')
+    }, [phase, countdown])
+
+    const resume = useCallback(() => {
+        if (phase === 'paused') beginCountdown()
+    }, [phase, beginCountdown])
+
+    /** Steer from any input source (D-pad, swipe). Same queue and no-reverse rule as the keyboard. */
+    const steer = useCallback(
+        (dir: Direction) => {
+            if (phase !== 'running') return
+            const me = gameRef.current.snakes.find(s => s.id === LOCAL_PLAYER)
+            if (me) queue.push(dir, me.dir)
+        },
+        [phase, queue],
+    )
 
     const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
         const action = getKeyAction(e, bindings)
         if (!action) return
         e.preventDefault() // stop Space / arrows from scrolling the page
 
-        if (action === 'primary' && over) return restart()
+        if (action === 'primary') {
+            if (phase === 'ready') return start()
+            if (phase === 'over') return restart()
+        }
         if (action === 'pause' || action === 'primary') {
-            if (active) togglePause()
+            if (phase === 'running' || phase === 'countdown') pause()
+            else if (phase === 'paused') resume()
             return
         }
-        if (!running) return
-        const me = gameRef.current.snakes.find(s => s.id === LOCAL_PLAYER)
-        if (me) queue.push(action, me.dir)
+        steer(action)
     })
 
     useEffect(() => {
@@ -81,20 +128,19 @@ export function useSoloGame(config: GameConfig = DEFAULT_CONFIG, options: Option
     }, [])
 
     // Auto-pause when the player looks away
+    const autoPause = useEffectEvent(() => pause())
     useEffect(() => {
-        const pause = () => {
-            if (gameRef.current.status === 'running') setPaused(true)
-        }
+        const onBlur = () => autoPause()
         const onVisibility = () => {
-            if (document.hidden) pause()
+            if (document.hidden) autoPause()
         }
-        window.addEventListener('blur', pause)
+        window.addEventListener('blur', onBlur)
         document.addEventListener('visibilitychange', onVisibility)
         return () => {
-            window.removeEventListener('blur', pause)
+            window.removeEventListener('blur', onBlur)
             document.removeEventListener('visibilitychange', onVisibility)
         }
     }, [])
 
-    return { game, paused, running, togglePause, restart }
+    return { game, phase, countdown: countdown.value, start, restart, pause, resume, steer }
 }

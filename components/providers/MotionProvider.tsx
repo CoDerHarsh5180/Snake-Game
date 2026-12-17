@@ -1,19 +1,15 @@
 "use client"
 
 import { MotionConfig } from "motion/react"
+import { useSettings } from "@/hooks/useSettings"
 
 /**
  * Root Motion config. "user" follows the OS setting; the in-app reduced-motion setting
- * (via SettingsStore, wired up in Phase 2) forces "always".
+ * (saved in SettingsStore) forces "always".
  */
-export function MotionProvider({
-  reducedMotion = false,
-  children,
-}: {
-  reducedMotion?: boolean
-  children: React.ReactNode
-}) {
+export function MotionProvider({ children }: { children: React.ReactNode }) {
+  const { settings } = useSettings()
   return (
-    <MotionConfig reducedMotion={reducedMotion ? "always" : "user"}>{children}</MotionConfig>
+    <MotionConfig reducedMotion={settings.reducedMotion ? "always" : "user"}>{children}</MotionConfig>
   )
 }

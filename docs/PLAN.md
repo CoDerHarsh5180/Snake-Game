@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2 next. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) and 2B (real solo screens, storage, settings) done; Phase 3 next. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -319,6 +319,63 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
   `SettingsStore`; persist the theme and set it before first paint (no flash); rebuild `app/game/page.tsx`
   with these components and remove it from `LEGACY` in `lib/__tests__/designRules.test.ts`;
   touch targets for the D-pad must be at least 56px (the current `lg` Button is 56px tall).
+
+## 9f. Where the code lives (Phase 2A: game components, solo only)
+
+Scope decision: **solo only for now.** The engine still uses `snakes[]`, but no multiplayer UI is built
+until it is asked for. All of this is shown on `/design` (`app/design/GameSections.tsx`).
+
+- `lib/render/`: `skins.ts` (skin and background data), `geometry.ts` (pure maths, tested),
+  `environment.ts` (resolves CSS colors for the canvas, reads theme tokens, watches theme changes),
+  `draw.ts` (draws one frame), `preview.ts` (hand-made boards for style guides).
+- `components/game/`: GameCanvas, HUD, Countdown, ControlsHint, TouchControls (D-pad), PauseMenu,
+  GameOverPanel, DifficultyPicker, SnakePreview. `hooks/useCountdown.ts` drives the 3-2-1.
+
+### Snake design
+
+- **Skin = data** (`SnakeSkin`): colors and parts. `head`, `body` (`solid` | `repeat` | `gradient`),
+  optional `tail` color, `eyes`, `taper` (how many tail segments shrink). Colors are CSS expressions
+  (`var(--player-1)`, `color-mix(...)`), so they follow the theme; `{base}` = the snake's own
+  `--player-N` color, so one skin fits every player slot.
+- **Theme = shape and movement** (tokens, per theme): `--snake-corner` (0 square to 0.5 round),
+  `--snake-gap`, `--snake-connected` (bridges, one solid tube), `--snake-glide` (smooth movement),
+  `--snake-glow` (blur px). Arcade: square, gapped, stepping, no glow. Neon: round, connected,
+  gliding, glowing.
+- **Head:** its own color, drawn last. Two eyes on the front half facing the direction of travel
+  (square eyes in sharp themes, round in rounded ones). Dead: crossed-out eyes, faded.
+- **Tail:** the last `taper` segments shrink to a point; the tip can have its own color.
+- **Movement:** the engine moves one cell per tick. `GameCanvas` keeps the previous state and the
+  progress `t` (0-1) into the tick. Glide: every segment slides from its old cell to its new one
+  (`snakePlacements`), the head forward and the tail following; growth keeps the tail still;
+  wrap-around snaps. Step: segments sit on cells. Reduced motion (OS or in-app) forces step and
+  stops the food pulse. The `motion` prop (`auto | step | glide`) overrides the theme.
+- **Backgrounds** are data too: `solid | grid | checker`, colors from tokens.
+- Canvas details: whole-pixel cell size from the available width (`fitCell`), devicePixelRatio
+  scaling, redraw only when something changed (or every frame while running with glide or food pulse).
+
+## 9g. Where the code lives (Phase 2B: real solo screens)
+
+- **Routes** (`app/(site)/`, one layout with AppShell + NavBar; `/design` stays outside it):
+  `/` menu, `/play/solo`, `/leaderboard` (local top 10 per difficulty), `/settings`. The old `/game`
+  page is gone and `designRules.test.ts` no longer has a LEGACY list.
+- **Storage** (`lib/storage/`): interfaces in `types.ts` (`SettingsStore`, `ScoreRepository`,
+  `ProfileRepository` as interface only), `localStorage` versions in `local.ts` (validated on load,
+  in-memory fallback, other-tab sync), singletons in `index.ts`. Keys `snake:settings:v1`, `snake:scores:v1`.
+  Settings today: theme, reducedMotion, difficulty, skin, background, touchControls.
+  Hooks in `hooks/useSettings.ts` (`useSettings`, `useBestScore`, `useTopScores`, `useCoarsePointer`),
+  built on `useSyncExternalStore`, so server render and hydration use the defaults.
+- **Theme without flash:** `lib/themeBoot.ts` is an inline `<head>` script that applies the saved
+  theme and reduced motion before first paint. `SettingsSync` keeps `<html>` in step afterwards (it
+  waits until hydration is done and skips `/design`). `MotionProvider` reads reduced motion from settings.
+- **`useSoloGame`** now has phases `ready | countdown | running | paused | over`, a 3-2-1 countdown on
+  start / resume / restart, `steer(dir)` for the D-pad, and an `onGameOver` callback. Auto-pause when the
+  tab is hidden or the window loses focus.
+- **`components/features/SoloGame.tsx`:** HUD, board, Ready card (difficulty + Start), Pause button,
+  PauseMenu, GameOverPanel, D-pad (touch screens, or the setting), controls hint. The difficulty
+  setting keys the board, so changing it starts a new game. Scores of 0 are not saved.
+- **Focus rule in practice:** the board holder (`tabIndex=-1`) gets focus when a game starts or resumes;
+  PauseMenu focuses Resume and GameOverPanel focuses Play again, so Space does the expected thing
+  while a dialog is open (game keys are ignored there).
 
 ## 10. Open decisions
 

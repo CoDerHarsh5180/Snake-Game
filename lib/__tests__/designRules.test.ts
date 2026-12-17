@@ -3,8 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 
 // Components use semantic and game tokens only: no raw palette classes or hex colors.
-// app/game/page.tsx is the pre-design-system screen, rebuilt in Phase 2 (remove then).
-const LEGACY = new Set(["app/game/page.tsx"])
+const LEGACY = new Set<string>() // files allowed to break the rule (none)
 const ROOT = process.cwd()
 const DIRS = ["components", "app"]
 
