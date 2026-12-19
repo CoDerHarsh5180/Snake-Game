@@ -1,10 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express'
 
-// Every error response has this shape:
-//   { "success": false, "error": { "code": "username_taken", "message": "That username is taken" } }
-// `code` is for the web app's code to check; `message` is safe to show to the player.
-
-/** Throw this in a route for an error the player may see. */
 export class AppError extends Error {
   status: number
   code: string
