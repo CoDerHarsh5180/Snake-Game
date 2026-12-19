@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Snake
 
-## Getting Started
+A customizable snake game. Two npm workspaces:
 
-First, run the development server:
+- `web/`: the Next.js app (game, design system, screens).
+- `server/`: the Express + Postgres backend.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+The full plan is in [`docs/PLAN.md`](docs/PLAN.md).
+
+## Getting started
+
+```
+npm install
+npm run dev        # web on http://localhost:3000, server on http://localhost:4000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The game works without the server (guest play is local). The server needs Postgres and `server/.env`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local Postgres (Windows, one time)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Install PostgreSQL from https://www.postgresql.org/download/windows/ (or `winget install PostgreSQL.PostgreSQL.17`).
+   Keep port 5432 and choose a password for the `postgres` superuser.
+2. Open **SQL Shell (psql)**, press Enter at the Server / Database / Port / Username questions, type the
+   `postgres` password, then create an app user and a database (pick your own password instead of `CHANGE_ME`):
 
-## Learn More
+   ```sql
+   CREATE ROLE snake LOGIN PASSWORD 'CHANGE_ME';
+   CREATE DATABASE snake_dev OWNER snake;
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+3. Copy `server/.env.example` to `server/.env` and put the same password in `DATABASE_URL`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. Check it:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```
+   npm run migrate     # runs new files in server/migrations
+   npm test            # web tests, then the server test
+   ```
 
-## Deploy on Vercel
+   and open http://localhost:4000/health while `npm run dev` runs: it should say `"db":"up"`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts (from the repo root)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Script | Does |
+|---|---|
+| `npm run dev` | Web and server together (`dev:web` / `dev:server` for one) |
+| `npm run build` | Next.js build |
+| `npm run lint` | ESLint for web, typecheck for server |
+| `npm test` | Vitest for web, then Vitest + Supertest for the server |
+| `npm run migrate` | Run new SQL files in `server/migrations` |

@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -187,8 +187,8 @@ Online only, one player per device.
 - **Online multiplayer.**
    - The server is the authority: it runs the same engine; clients send inputs only and draw
      the state the server sends.
-   - Needs a real-time server that keeps WebSockets open (Node `ws`, PartyKit, Colyseus, ...).
-     Serverless functions can't do this. Decide when this phase starts.
+   - Needs a real-time server that keeps WebSockets open: **Socket.IO** on the same Node/Express
+     server (section 11). Serverless functions can't do this.
    - Accept about one tick of input delay; smooth the drawing between ticks.
    - All the match rules from `GameConfig` apply (collision, head-on rule, food count,
      win condition, death rule, fair spawns).
@@ -228,7 +228,7 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 | 1 ✅ | Design system, in 4 sub-phases (below) | Style guide only |
 | 2 | Game components + menu, play, pause, game over, settings; keyboard pause rules; D-pad | Full single-player redesign |
 | 3 ✅ | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
-| 4 | Backend (own Node server + Postgres): accounts, global leaderboard, friends, avatars. Steps in section 11 | Yes |
+| 4 | Backend (own Node server + Postgres): accounts, global leaderboard, friends, avatars. 8 sub-phases (4A–4H) in section 11 | Yes |
 | 5 | Online multiplayer on one shared board: Node game server, rooms with a code, up to 4 players | Yes |
 
 ### Phase 1 sub-phases
@@ -402,6 +402,32 @@ until it is asked for. All of this is shown on `/design` (`app/design/GameSectio
   New settings fields are sanitized in `lib/storage/local.ts`, so old saved data still loads.
 - Shown on `/design` under "Customization components".
 
+## 9i. Where the code lives (Phase 4A: workspaces + server skeleton)
+
+Kept small on purpose: Postgres is new to the person building it. Add complexity when a feature needs it.
+
+- **Workspaces:** root `package.json` lists `web` and `server`; one `package-lock.json` and `node_modules` at the root.
+  The Next.js app moved into `web/` unchanged, so every app path in sections 9–9h is now under `web/`.
+  Root scripts: `npm run dev` (web + server through `concurrently`), `dev:web`, `dev:server`, `build` (web),
+  `lint`, `test`, `migrate`.
+- **Server (`server/src/`):** `db.ts` (the `pg` pool), `app.ts` (Express: CORS for `WEB_ORIGIN` with credentials,
+  JSON bodies, `GET /health` pings the DB), `index.ts` (listen on `PORT`, default 4000). Env from `server/.env`
+  (template `server/.env.example`) through Node's `--env-file` flag.
+- **Responses and errors:** success is `{ success: true, data }` (`sendOk(res, data, status?)` in `response.ts`);
+  failure is `{ success: false, error: { code, message } }`. Routes `throw new AppError(status, code, message)`
+  (`errors.ts`); `code` is a stable snake_case id the web app checks, `message` is safe to show the player.
+  `notFound` and `errorHandler` are mounted last in `app.ts`; bad JSON gives 400 `invalid_json`; any other error
+  is logged and sent as a generic 500 `internal_error`, never with its details.
+- **Migrations:** `server/migrations/*.sql`, run in name order by `src/migrate.ts` (`npm run migrate`). It records
+  each file in `schema_migrations (name, applied_at)` and runs each file plus its record in one transaction.
+  Name files `0001_create_users.sql`, `0002_...`; never edit a file after it has run, add a new one.
+- **Tests:** Vitest + Supertest, `server/src/__tests__/`. For now they use `DATABASE_URL` (the health test only reads).
+- **Shared engine guard:** `web/eslint.config.mjs` forbids React / Next / Motion / Radix / `@/` imports and browser
+  globals in `web/lib/engine/`, because the server will import it.
+- **Added later, when needed:** a separate `snake_test` database emptied between tests (4B, once tests write data);
+  zod checks of env and request bodies (4B); `JWT_SECRET` (4B); the `@web/lib`
+  path alias for the engine (4E, score replay); a production build of the server (hosting).
+
 ## 10. Open decisions
 
 - [x] Visual style for the first theme: **retro pixel arcade** (pixel display font, dark surfaces, bright green accent, board glow)
@@ -416,13 +442,38 @@ until it is asked for. All of this is shown on `/design` (`app/design/GameSectio
 - [x] Database access: **raw SQL** with a driver (`postgres` or `pg`) and plain `.sql` migration files, no ORM
 - [x] Auth tokens: **JWT**
 - [x] Server framework: **Express**
-- [ ] JWT details (recommended: short-lived access token + rotating refresh token in an httpOnly cookie, stored hashed in Postgres)
-- [ ] Where Postgres runs in development (native install on D:, Docker moved to D:, or a hosted free tier). C: has no free space.
+- [x] JWT details: access token ~15 min kept in memory + refresh token in an httpOnly cookie, stored hashed in
+  Postgres and rotated on each use
+- [x] Postgres in development: **native install on C:** (local, throwaway data). Production: a hosted Postgres,
+  same migrations, switched by `DATABASE_URL`
 - [x] Accounts: **email + username + password**, guests play locally (section 11)
-- [ ] Login with email only, or also by username (recommended: email only first)
-- [ ] Email verification on signup (recommended: on)
-- [ ] Scores: trust-based first, or replay-verified from day one (recommended: payload shaped for replay from day one)
-- [ ] Real-time server technology (decide in phase 5; plain Node `ws`, PartyKit or Colyseus)
+- [x] Login with **email or username** (one "email or username" field)
+- [x] Email verification on signup: **on, with a 6-digit OTP** by email
+- [x] OAuth login as well, and an OAuth user **must pick a username** before the account is usable
+- [x] OAuth provider: **Google**
+- [x] Scores: **replay-verified** from day one (the server replays the game and stores its own score)
+- [x] Workspaces: **two**, `web` (the Next.js app) and `server`. No separate packages. The server imports the
+  engine and the shared schemas/event types from `web/lib/` through a path alias and bundles them at build time,
+  so those folders must stay free of React, DOM and Next imports.
+- [x] Request/event validation: **zod** schemas, shared by web and server (types come from the schemas)
+- [x] Postgres driver: **`pg`** (node-postgres) with parameterized SQL; a small migration runner we write
+- [x] Cookies: the **Express server sets and reads the refresh cookie**; **CORS** allows only the web app's
+  origin, with credentials
+- [ ] Production domain for web + server (needed so the cookie is first-party; recommended `example.com` +
+  `api.example.com`; decide with hosting)
+- [x] Socket auth: JWT checked **once at connect**, not per input
+- [x] Tick payload: **full state snapshot** every tick; no client-side prediction
+- [x] Disconnect mid-match: snake keeps going straight for a **5 s grace period**; rejoining in time resumes
+  control, otherwise the snake dies
+- [x] Server instances: **one** (rooms live in its memory; no Redis adapter)
+- [x] Settings sync conflicts: **most recent write wins**
+- [x] Score uploads carry a client-generated id so retries are never counted twice
+- [x] Server tests: **Vitest + Supertest** against a separate test database
+- [ ] Server hosting (discuss later; first make the game work)
+- [x] Real-time server technology: **Socket.IO** on the same Express server. Built-in rooms, reconnect,
+  heartbeats, auth middleware and typed events. Plain `ws` rejected (we'd rebuild rooms/reconnect ourselves),
+  Colyseus rejected (its own state-sync model overlaps our deterministic engine), PartyKit rejected (runs on
+  Cloudflare, not our server).
 
 ## 11. Backend (Phase 4 and 5)
 
@@ -431,35 +482,62 @@ Decisions from the backend discussion. Open items are in section 10.
 ### Stack and approach
 
 - **Our own Node server** (TypeScript, **Express**) with **Postgres**. No Supabase or other backend-as-a-service.
-- **Raw SQL** through a Postgres driver, schema changes as numbered `.sql` migration files in the repo.
+- **Raw SQL** through **`pg`**, always with `$1`-style parameters (never string-built SQL). Schema changes are
+  numbered `.sql` files in `server/migrations/`; our runner applies new ones in a transaction and records them
+  in a `schema_migrations` table.
+- **zod** schemas describe every REST body and socket event. The server rejects anything that fails `safeParse`
+  (400 `validation_failed` in the standard error shape for REST, ignored for socket inputs); TypeScript types are inferred from the same schemas.
+- **Workspaces:** `web` and `server`. Shared code (engine, zod schemas, socket event types) lives in `web/lib/`
+  and the server imports it through a path alias; it must stay free of React, DOM and Next imports.
 - Authorization lives in **server code**: every route checks who the caller is and what they may touch.
   (There is no Row Level Security layer doing it for us.)
 - The same server becomes the **game server** in Phase 5 (WebSockets + engine loop), so the web app and the
-  server share `lib/engine/`. That means npm workspaces (a small monorepo). Two deployables: the Next.js web
-  app and the Node server.
+  server share `lib/engine/` (npm workspaces). Two deployables: the Next.js web app and the Node server.
+- **One server instance.** Rooms live in its memory, so a second copy could not see them. One Node process
+  handles far more players than we need; scaling out (Redis adapter, sticky sessions) is not planned.
+- **Testing:** Vitest + Supertest send real requests to the Express app and check the responses, against a
+  separate `snake_test` database (migrated before the run, emptied between tests). Socket tests use
+  `socket.io-client`. Postman/Bruno stay for manual poking.
 - **Local-first.** The game works offline and as a guest. The existing `SettingsStore`, `ScoreRepository` and
   `ProfileRepository` stay as the instant local cache (they are synchronous, which `useSyncExternalStore` needs).
   A **sync layer** behind them talks to the API in the background, so screens do not change.
 
 ### Environments and deployment
 
-- **Development:** a local Postgres on this machine. Its data is throwaway test data.
+- **Development:** a native Postgres install on C:. Its data is throwaway test data.
 - **Production:** a separate, hosted Postgres (managed service or a VPS). The same migration files build its
   schema; local data is never copied to it.
 - The server reads the database from a `DATABASE_URL` environment variable, so the code does not change between
   environments. Secrets (database URL, JWT secret) live in environment variables, never in the repo.
 - The Express server must be a **long-running process** (it keeps WebSockets open in Phase 5), so it goes on a
   host that runs Node continuously, not on serverless functions. The Next.js web app can go on Vercel.
+  Which host: decided later.
+- **Cookie and CORS setup.** Express sets the refresh cookie (`httpOnly`, `Secure` in production,
+  `SameSite=Lax`, `Path=/auth`) and reads it on `/auth/refresh` and `/auth/logout`. The `cors` middleware allows
+  only the web app's origin (from an env variable) with `credentials: true`; the web app calls those routes
+  with `credentials: "include"`. Socket.IO gets the same origin allowlist.
+- **Cookies across sites.** CORS decides whether the browser may *read* a cross-origin response; it does not
+  stop the browser blocking third-party cookies. So the refresh cookie also needs web and server on the same
+  site. Development: `localhost:3000` and `localhost:4000` already are (ports don't count). Production
+  (recommended): our own domain, web on `example.com`, server on `api.example.com`. Two unrelated hosts
+  (`*.vercel.app` + `*.onrender.com`) would make it a blocked third-party cookie.
 
 ### Accounts
 
 - **Email + username + password.** Passwords hashed with **argon2id** (never stored or logged in plain text).
-- **JWT** for logged-in requests. Recommended shape (open, section 10): access token valid ~15 minutes, kept in
+- **Login with email or username** in one field: contains `@` → look up by email, else by username (so usernames
+  may not contain `@`). One generic "wrong login or password" error, never which part was wrong.
+- **OAuth with Google** (authorization code flow run by the Express server, with PKCE and a `state` check): an
+  `oauth_accounts` table (provider, provider user id, user id);
+  `password_hash` is nullable for OAuth-only users. A first OAuth login must **choose a username** before the
+  account is usable. Link to an existing account by email only when the provider says that email is verified.
+- **JWT** for logged-in requests: access token valid ~15 minutes, kept in
   memory by the web app; refresh token in an httpOnly cookie, stored **hashed** in a `refresh_tokens` table and
   rotated on each use, so logout and "log out everywhere" work.
 - The **username** is the public identity: unique ignoring case, shown on leaderboards, used to find friends.
   The **email is private**: never in a public response or another player's query.
-- Forgot password and email verification: single-use, expiring tokens stored hashed in Postgres, sent by email.
+- Email verification and forgot password: a **6-digit OTP** sent by email, stored hashed, valid 10 minutes,
+  single use, at most 5 wrong tries, with a cooldown on resending.
   In development the email is printed to the server log; before real users, connect a sender (for example Resend).
 - Guests play locally only. Signing up unlocks the global leaderboard, friends and rooms, and uploads the
   guest's local scores and settings so progress is not lost.
@@ -472,30 +550,99 @@ Decisions from the backend discussion. Open items are in section 10.
 | Friends | `friendships` table: requester, addressee, status (`pending` / `accepted`). Find by exact username, send a request, the other user sees pending requests on load or refresh. No real-time. |
 | Leaderboard | One page, two tabs: Global, and Friends (accepted friends plus yourself). Per difficulty. Custom rules get no board (same as local). |
 | Avatars | `avatar_id` points to a fixed list of images we ship (data object, like skins). One placeholder for everyone for now. Users cannot upload their own. |
-| Rooms | Host creates a room and gets a short code; others join with it; max 4 players. Rooms are live state in the **game server's memory**, not the database. Only finished match results go to Postgres. |
+| Rooms | Logged-in players only (no guests online). Host creates a room and gets a short code; others join with it; max 4 players. Only the **host picks the rules**. No joining a match in progress (wait in the lobby). If the host leaves, host passes to the **next player by join order**. **Rematch** after a match ends. An empty room expires after ~5 minutes. Rooms are live state in the **game server's memory**, not the database. |
+| Room codes | 6 characters, uppercase letters and digits without look-alikes (`0 O 1 I L`), e.g. `K7QX9M`; typed case-insensitively; unique among live rooms. |
+| Match history | Finished matches go to Postgres (`matches`, `match_players`: who played, placing, score, length). Shown to the player as their match history. No rating for now. |
+| Settings sync | Settings stored per user with an `updated_at`; the most recent write wins. |
 
 ### Scores and cheating
 
 The engine is deterministic, so the server can **replay** a game from `{config, seed, input log}` and compute the
-score itself. Recommended: shape the submit payload for replay from day one, even if the first version trusts
-the score. Upgrading to verification then needs no payload change.
+score itself. **Decided: replay-verified from day one.**
+
+- The submit payload is `{client_id, preset, seed, inputs: [{tick, dir}], claimed score}`. The config comes from
+  the named preset on the server, never from the client (custom rules have no board anyway).
+- The server runs the same engine with no rendering until the game ends, and stores **its own** score, length
+  and duration. If the claimed score differs, the submission is rejected (and logged).
+- Limits so replay stays cheap: a cap on input count and ticks per game, and payload size checked by zod.
+  A whole game replays in milliseconds.
+- The engine must stay exactly deterministic: same seed + inputs → same result on web and server. A shared test
+  replays recorded games to catch drift. Changing engine rules later needs an engine version on each score.
+- The solo game must **record its seed and input log** with each local score. Local scores saved before that
+  (no input log) cannot be verified, so they stay local and are not uploaded at signup.
+
+Each score carries a `client_id` (`crypto.randomUUID()` made when the game ends and saved with the local score).
+`scores.client_id` is unique and inserts use `ON CONFLICT (client_id) DO NOTHING`, so a retried upload (lost
+response, guest scores uploaded at signup twice) is saved only once.
 
 ### Real-time (Phase 5)
 
-The Node server runs the engine on a loop and keeps WebSockets open; it checks the player's JWT when the socket
-connects.
+The Node server runs the engine on a loop and keeps WebSockets open through **Socket.IO**, attached to the same
+HTTP server as Express.
 
-### Build order (Phase 4)
+- **Auth:** `io.use()` middleware checks the player's JWT (access token) **once, when the socket connects**,
+  and stores the user id on the socket. Inputs are not re-checked, and a token expiring mid-match does not
+  matter. Before reconnecting, the client refreshes its access token. Logout or a ban disconnects the user's sockets.
+- **Rooms:** a match room is a Socket.IO room named by its short code (`socket.join(code)`,
+  `io.to(code).emit(...)`). Room and match state stay in server memory.
+- **Typed events:** client→server and server→client event maps (zod schemas) live in `web/lib/`, imported
+  by the server through its path alias.
+- **Flow:** clients emit inputs only; the server queues them, calls the engine's `step()` once per tick and
+  broadcasts the **full state snapshot** to the room every tick (a few KB at most). Clients draw the newest
+  snapshot and smooth between ticks; no client-side prediction (about one tick of input delay is accepted).
+- **Disconnects:** the snake keeps going straight for a 5 s grace period. Reconnecting in time (same user id)
+  resumes control; otherwise the snake dies. The match goes on for the others.
+- The client uses `socket.io-client` (a plain browser `WebSocket` cannot talk to a Socket.IO server).
 
-1. Postgres running locally, the server skeleton (health route, DB connection, migration runner), workspaces.
-2. Schema: `users`, then `refresh_tokens`, `scores`.
-3. Sign up, log in, refresh, log out; claim the username at signup.
-4. Email verification and forgot password.
-5. Score submission and global leaderboard; the web app's sync layer.
-6. Avatar column and placeholder image.
-7. Friends: find, request, accept, friends leaderboard.
-8. Settings sync across devices.
-Then Phase 5: WebSockets, game loop and rooms on the same server.
+### Phase 4 sub-phases
+
+Each sub-phase ends with something that works and is tested, and is finished before the next one starts.
+"Done when" is the check that closes it. The game keeps working as a guest throughout.
+
+- **4A Foundations (done, minimal on purpose; see 9i).** `web` + `server` npm workspaces, native Postgres
+  (`snake_dev`), Express with CORS, JSON bodies and `GET /health`, a ~40-line migration runner, one Supertest test.
+  Extras are added only when a later sub-phase needs them (list in 9i).
+  *Done when:* `npm run dev` starts web and server together, `/health` reports the DB is up, `npm run migrate`
+  is idempotent, and one Supertest test passes.
+- **4B Accounts core.** Migrations for `users` (username unique ignoring case, no `@`; email unique; nullable
+  `password_hash`) and `refresh_tokens`. argon2id hashing. Routes: signup, login (email or username),
+  refresh (rotation, reuse of an old token revokes the whole family), logout, logout everywhere, `GET /me`.
+  Auth middleware for protected routes; rate limits on signup/login. Web: an auth client (access token in
+  memory, refresh on page load, retry once on 401, `credentials: "include"`), `/signup` and `/login` screens,
+  logged-in state in the header. Signup does not need verification yet.
+  *Done when:* tests cover wrong password, taken username/email, refresh rotation and reuse, logout; the email
+  never appears in a public response; reloading the page keeps you logged in.
+- **4C Email OTP.** `email_otps` table (hashed code, purpose, expiry, tries). Send/resend with cooldown, verify
+  email, forgot password, reset password (reset also revokes refresh tokens). Dev mailer prints to the server log
+  behind a `Mailer` interface so a real sender plugs in later. Unverified accounts can log in but cannot use
+  online features. Web: `/verify` step after signup, `/forgot-password`.
+  *Done when:* tests cover expiry, single use, 5 wrong tries, resend cooldown, and reset revoking sessions.
+- **4D Google OAuth.** `oauth_accounts` table. Authorization code flow with PKCE and `state` on the server;
+  link by email only when Google says it is verified; a new OAuth user gets a pending account and must
+  **choose a username** before any other route works. Web: "Continue with Google" button and the username step.
+  *Done when:* a new Google user, a returning one and an email-linked one all end up logged in; a pending user
+  is blocked from everything except choosing a username.
+- **4E Scores and global leaderboard.** *Web prerequisite (can be done any time before, even now):* the solo
+  game records `seed` + input log + `client_id` with each local score. Server: `scores` migration (with engine
+  version, `client_id` unique), submit route that **replays** the game and stores its own score, input/tick
+  caps, global leaderboard per preset. A shared determinism test replays recorded games on both sides.
+  Web: the **sync layer** behind `ScoreRepository` (upload in background, retry, `ON CONFLICT` makes retries
+  safe), Global tab on `/leaderboard`, upload of verifiable guest scores at signup/login.
+  *Done when:* a tampered claim is rejected, a retried upload is stored once, offline play still saves locally.
+- **4F Profiles and avatars.** `avatar_id` column, the avatar list as a data object with one placeholder,
+  public profile route (username, avatar, best scores; never email), `/profile/[username]`.
+  *Done when:* a profile loads by username in any letter case and an unknown username gives a proper 404.
+- **4G Friends.** `friendships` migration. Find by exact username, send, accept, decline, cancel, remove; no
+  duplicate or self requests; friends leaderboard query. Web: `/friends` (search, pending in/out, list) and the
+  Friends tab on `/leaderboard`.
+  *Done when:* tests cover both sides of each request state, and the friends board shows only accepted friends
+  plus yourself.
+- **4H Settings sync.** `user_settings` table (JSON + `updated_at`), get/put routes, most recent write wins.
+  Web: sync layer behind `SettingsStore`; guest settings uploaded at signup.
+  *Done when:* a change on one device shows on another after reload, and a stale write does not overwrite a
+  newer one.
+
+Then Phase 5: Socket.IO, game loop and rooms on the same server; match history.
 
 ### How we work on it
 
