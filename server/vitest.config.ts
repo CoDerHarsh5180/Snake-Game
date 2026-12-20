@@ -1,6 +1,18 @@
 import { defineConfig } from 'vitest/config'
 
-// Tests read the same server/.env as the server.
+// Tests read the same server/.env as the server...
 process.loadEnvFile('.env')
 
-export default defineConfig({})
+// ...but always use the separate test database, which they empty. Never the dev one.
+const testDb = process.env.TEST_DATABASE_URL
+if (!testDb) throw new Error('TEST_DATABASE_URL is missing in server/.env')
+process.env.DATABASE_URL = testDb
+
+export default defineConfig({
+  test: {
+    env: { DATABASE_URL: testDb },
+    globalSetup: ['src/__tests__/setup.ts'],
+    // Test files share one database, so run them one at a time.
+    fileParallelism: false,
+  },
+})

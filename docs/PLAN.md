@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -421,12 +421,35 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
 - **Migrations:** `server/migrations/*.sql`, run in name order by `src/migrate.ts` (`npm run migrate`). It records
   each file in `schema_migrations (name, applied_at)` and runs each file plus its record in one transaction.
   Name files `0001_create_users.sql`, `0002_...`; never edit a file after it has run, add a new one.
-- **Tests:** Vitest + Supertest, `server/src/__tests__/`. For now they use `DATABASE_URL` (the health test only reads).
+- **Tests:** Vitest + Supertest, `server/src/__tests__/`, against `snake_test` (see 9j).
 - **Shared engine guard:** `web/eslint.config.mjs` forbids React / Next / Motion / Radix / `@/` imports and browser
   globals in `web/lib/engine/`, because the server will import it.
-- **Added later, when needed:** a separate `snake_test` database emptied between tests (4B, once tests write data);
-  zod checks of env and request bodies (4B); `JWT_SECRET` (4B); the `@web/lib`
-  path alias for the engine (4E, score replay); a production build of the server (hosting).
+- **Added later, when needed:** (done in 4B: the `snake_test` database, zod request checks, `JWT_SECRET`); the `@web/lib`
+  path alias for the engine (4E, score replay); a production build of the server and rate limits (hosting).
+
+## 9j. Where the code lives (Phase 4B: accounts core)
+
+- **Migrations:** `0001_create_users.sql` (username 3–20 chars without `@`, unique on `lower(username)`; email unique
+  on `lower(email)`; nullable `password_hash`; `email_verified`), `0002_create_refresh_tokens.sql` (sha256 of the
+  token, `expires_at`, cascade delete with the user).
+- **Server:** `routes/auth.ts` (`POST /auth/signup` logs the new user in, `/login`, `/refresh`, `/logout`,
+  `/logout-all`, `GET /auth/me`), `utils/tokens.ts` (JWT access token, random refresh token stored hashed, cookie
+  options, `logIn` / `clearAuthCookies`), `middleware/requireAuth.ts` (puts the user id in `res.locals.userId`),
+  `Schema/authSchemas.ts` (zod). `JWT_SECRET` lives in `server/.env`.
+- **Tests:** `src/__tests__/auth.test.ts`. `vitest.config.ts` swaps `DATABASE_URL` for `TEST_DATABASE_URL`
+  (`snake_test`) and refuses to run without it; `__tests__/setup.ts` migrates it first (the runner is now
+  `src/migrations.ts`, shared with `npm run migrate`); each auth test truncates the tables; files run one at a time.
+- **Web:** `lib/api/client.ts` (one **axios** instance with `withCredentials: true`; `api()` returns `data` from the
+  standard success shape; a response interceptor turns failures into `ApiError` and, on a 401, makes one shared
+  `/auth/refresh` call and retries the request once; server URL from `NEXT_PUBLIC_API_URL`, default `http://localhost:4000`),
+  `lib/api/auth.ts` (typed calls), `lib/api/session.ts` (`sessionStore`: loading / guest / user, asks `/auth/me`
+  once per page load), `hooks/useSession.ts`. Screens `/login` and `/signup` (`components/features/AuthScreens.tsx`;
+  light HTML checks, the server's message is shown on error; logged-in visitors go back to `/`). Header:
+  `components/features/AccountMenu.tsx` ("Log in" for guests; username menu with Log out / Log out everywhere).
+- **Preview:** `.claude/launch.json` starts web (`snake-web`, 3000) and server (`snake-server`, 4000) separately,
+  because the preview tool sets `PORT` for the whole process.
+- **Not tested end to end:** the refresh-and-retry path after the 15-minute access cookie runs out (the server
+  side is covered by tests).
 
 ## 10. Open decisions
 
@@ -442,8 +465,9 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
 - [x] Database access: **raw SQL** with a driver (`postgres` or `pg`) and plain `.sql` migration files, no ORM
 - [x] Auth tokens: **JWT**
 - [x] Server framework: **Express**
-- [x] JWT details: access token ~15 min kept in memory + refresh token in an httpOnly cookie, stored hashed in
-  Postgres and rotated on each use
+- [x] JWT details: **both tokens in httpOnly cookies** (changed from "access token in memory": simpler, no token
+  handling in the web app). Access token ~15 min (JWT, `Path=/`); refresh token ~30 days (random string, `Path=/auth`),
+  stored hashed in Postgres and rotated on each use
 - [x] Postgres in development: **native install on C:** (local, throwaway data). Production: a hosted Postgres,
   same migrations, switched by `DATABASE_URL`
 - [x] Accounts: **email + username + password**, guests play locally (section 11)
@@ -512,8 +536,10 @@ Decisions from the backend discussion. Open items are in section 10.
 - The Express server must be a **long-running process** (it keeps WebSockets open in Phase 5), so it goes on a
   host that runs Node continuously, not on serverless functions. The Next.js web app can go on Vercel.
   Which host: decided later.
-- **Cookie and CORS setup.** Express sets the refresh cookie (`httpOnly`, `Secure` in production,
-  `SameSite=Lax`, `Path=/auth`) and reads it on `/auth/refresh` and `/auth/logout`. The `cors` middleware allows
+- **Cookie and CORS setup.** Express sets two cookies, both `httpOnly`, `Secure` in production, `SameSite=Lax`:
+  `access_token` (`Path=/`, read by the auth middleware on every protected route) and `refresh_token`
+  (`Path=/auth`, read only on `/auth/refresh` and `/auth/logout`). `SameSite=Lax` stops other sites' forms from
+  sending them (CSRF). The `cors` middleware allows
   only the web app's origin (from an env variable) with `credentials: true`; the web app calls those routes
   with `credentials: "include"`. Socket.IO gets the same origin allowlist.
 - **Cookies across sites.** CORS decides whether the browser may *read* a cross-origin response; it does not
@@ -531,8 +557,8 @@ Decisions from the backend discussion. Open items are in section 10.
   `oauth_accounts` table (provider, provider user id, user id);
   `password_hash` is nullable for OAuth-only users. A first OAuth login must **choose a username** before the
   account is usable. Link to an existing account by email only when the provider says that email is verified.
-- **JWT** for logged-in requests: access token valid ~15 minutes, kept in
-  memory by the web app; refresh token in an httpOnly cookie, stored **hashed** in a `refresh_tokens` table and
+- **JWT** for logged-in requests: access token valid ~15 minutes, in an httpOnly cookie (the web app never
+  touches it); refresh token in another httpOnly cookie, stored **hashed** in a `refresh_tokens` table and
   rotated on each use, so logout and "log out everywhere" work.
 - The **username** is the public identity: unique ignoring case, shown on leaderboards, used to find friends.
   The **email is private**: never in a public response or another player's query.
@@ -541,7 +567,8 @@ Decisions from the backend discussion. Open items are in section 10.
   In development the email is printed to the server log; before real users, connect a sender (for example Resend).
 - Guests play locally only. Signing up unlocks the global leaderboard, friends and rooms, and uploads the
   guest's local scores and settings so progress is not lost.
-- Rate-limit login, signup and reset routes.
+- Rate-limit login, signup and reset routes **before hosting** (`express-rate-limit`). Not needed while the
+  server only runs locally; argon2 already makes each login attempt slow.
 
 ### Features
 
@@ -580,7 +607,7 @@ response, guest scores uploaded at signup twice) is saved only once.
 The Node server runs the engine on a loop and keeps WebSockets open through **Socket.IO**, attached to the same
 HTTP server as Express.
 
-- **Auth:** `io.use()` middleware checks the player's JWT (access token) **once, when the socket connects**,
+- **Auth:** `io.use()` middleware checks the player's JWT (access token cookie, sent with the handshake) **once, when the socket connects**,
   and stores the user id on the socket. Inputs are not re-checked, and a token expiring mid-match does not
   matter. Before reconnecting, the client refreshes its access token. Logout or a ban disconnects the user's sockets.
 - **Rooms:** a match room is a Socket.IO room named by its short code (`socket.join(code)`,
@@ -606,11 +633,13 @@ Each sub-phase ends with something that works and is tested, and is finished bef
   is idempotent, and one Supertest test passes.
 - **4B Accounts core.** Migrations for `users` (username unique ignoring case, no `@`; email unique; nullable
   `password_hash`) and `refresh_tokens`. argon2id hashing. Routes: signup, login (email or username),
-  refresh (rotation, reuse of an old token revokes the whole family), logout, logout everywhere, `GET /me`.
-  Auth middleware for protected routes; rate limits on signup/login. Web: an auth client (access token in
-  memory, refresh on page load, retry once on 401, `credentials: "include"`), `/signup` and `/login` screens,
+  refresh (rotation: the old token is deleted, so it works once), logout, logout everywhere
+  (`POST /auth/logout-all`), `GET /me`. Signup logs the new user in. Reuse detection (an old token revoking the
+  whole family) is **left out to keep it simple**; add it later as a new migration if needed.
+  Auth middleware for protected routes (rate limits moved to "before hosting"). Web: an auth client (every call with
+  `credentials: "include"`; on 401 call `/auth/refresh` once and retry), `/signup` and `/login` screens,
   logged-in state in the header. Signup does not need verification yet.
-  *Done when:* tests cover wrong password, taken username/email, refresh rotation and reuse, logout; the email
+  *Done when:* tests cover wrong password, taken username/email, refresh rotation (an old token is refused), logout; the email
   never appears in a public response; reloading the page keeps you logged in.
 - **4C Email OTP.** `email_otps` table (hashed code, purpose, expiry, tries). Send/resend with cooldown, verify
   email, forgot password, reset password (reset also revokes refresh tokens). Dev mailer prints to the server log

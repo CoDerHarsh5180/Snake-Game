@@ -17,6 +17,7 @@ authRouter.post("/signup", async (req, res) => {
 
     const passwordHash = await hash(password);
 
+    let user;
     try {
         const { rows } = await db.query(
             `INSERT INTO users (username, email, password_hash)
@@ -24,8 +25,7 @@ authRouter.post("/signup", async (req, res) => {
              RETURNING id, username, email, created_at`,
             [username, email, passwordHash],
         );
-
-        sendOk(res, rows[0], 201);
+        user = rows[0];
     } catch (err: any) {
         if (err.code === "23505" && err.constraint === "users_username_unique") {
             throw new AppError(409, "username_taken", "That username is taken");
@@ -33,8 +33,11 @@ authRouter.post("/signup", async (req, res) => {
         if (err.code === "23505" && err.constraint === "users_email_unique") {
             throw new AppError(409, "email_taken", "That email is already registered");
         }
-        throw err; 
+        throw err;
     }
+
+    await logIn(res, user.id);
+    sendOk(res, user, 201);
 });
 
 authRouter.post('/login', async (req, res)=>{
@@ -92,14 +95,20 @@ authRouter.post("/logout", async (req, res) => {
     sendOk(res, { loggedOut: true });
 });
 
-// GET /auth/me   Who is logged in? (needs the access_token cookie)
+// POST /auth/logout-all  
+authRouter.post("/logout-all", requireAuth, async (_req, res) => {
+    await db.query("DELETE FROM refresh_tokens WHERE user_id = $1", [res.locals.userId]);
+    clearAuthCookies(res);
+    sendOk(res, { loggedOut: true });
+});
+
+// GET /auth/me   
 authRouter.get("/me", requireAuth, async (_req, res) => {
     const { rows } = await db.query(
         "SELECT id, username, email, email_verified, created_at FROM users WHERE id = $1",
         [res.locals.userId],
     );
     if (!rows[0]) {
-        // The token is valid but the account was deleted.
         throw new AppError(401, "not_logged_in", "Please log in");
     }
     sendOk(res, rows[0]);
