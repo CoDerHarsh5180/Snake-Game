@@ -1,4 +1,10 @@
-import { DEFAULT_CUSTOM_RULES, DIFFICULTY_PRESETS, sanitizeCustomRules, type DifficultyId } from '../engine'
+import {
+    DEFAULT_CUSTOM_RULES,
+    DIFFICULTY_PRESETS,
+    sanitizeCustomRules,
+    type DifficultyId,
+    type GameRecording,
+} from '../engine'
 import { sanitizeBindings } from '../input/bindings'
 import { DEFAULT_KEY_BINDINGS } from '../input/keyboard'
 import { BOARD_BACKGROUNDS, SNAKE_SKINS } from '../render/skins'
@@ -128,6 +134,24 @@ export class LocalSettingsStore implements SettingsStore {
 
 type ScoreData = Partial<Record<DifficultyId, ScoreEntry[]>>
 
+const DIRECTIONS = new Set(['up', 'down', 'left', 'right'])
+
+/** Keeps a saved recording only if its shape is right; a broken one is dropped (the score stays). */
+function cleanRecording(value: unknown): GameRecording | undefined {
+    const r = value as GameRecording | null
+    if (!r || !Number.isFinite(r.seed) || !Array.isArray(r.inputs)) return undefined
+    const ok = r.inputs.every(i => !!i && Number.isInteger(i.tick) && DIRECTIONS.has(i.dir))
+    return ok ? { seed: r.seed, inputs: r.inputs.map(i => ({ tick: i.tick, dir: i.dir })) } : undefined
+}
+
+function cleanScore(e: ScoreEntry, difficulty: DifficultyId): ScoreEntry {
+    const entry: ScoreEntry = { score: e.score, difficulty, at: e.at }
+    if (typeof e.clientId === 'string') entry.clientId = e.clientId
+    const recording = cleanRecording(e.recording)
+    if (recording) entry.recording = recording
+    return entry
+}
+
 export class LocalScoreRepository implements ScoreRepository {
     private data: ScoreData | null = null
     private listeners = new Set<() => void>()
@@ -181,7 +205,7 @@ export class LocalScoreRepository implements ScoreRepository {
                 if (!Array.isArray(list)) continue
                 out[id] = list
                     .filter((e): e is ScoreEntry => !!e && Number.isFinite(e.score) && Number.isFinite(e.at))
-                    .map(e => ({ score: e.score, difficulty: id, at: e.at }))
+                    .map(e => cleanScore(e, id))
                     .sort((a, b) => b.score - a.score || a.at - b.at)
             }
         }

@@ -76,14 +76,25 @@ function SoloBoard() {
 
   const { game, phase, countdown, start, restart, pause, resume, steer } = useSoloGame(config, {
     bindings: settings.keyBindings,
-    onGameOver: (final) => {
+    onGameOver: (final, recording) => {
       const score = final.snakes[0].score
       const o = soloOutcome(final)
       setOutcome(o)
       sound(o === "lost" ? "die" : "win")
       vibrate(o === "lost" ? [60, 40, 90] : 30)
       // A score of 0 isn't worth saving.
-      if (preset && score > 0) setResult(scoreRepository.submit({ score, difficulty: preset, at: Date.now() }))
+      // The recording and clientId let the server check and store it later (Phase 4E).
+      if (preset && score > 0) {
+        setResult(
+          scoreRepository.submit({
+            score,
+            difficulty: preset,
+            at: Date.now(),
+            clientId: crypto.randomUUID(),
+            recording,
+          }),
+        )
+      }
     },
   })
 

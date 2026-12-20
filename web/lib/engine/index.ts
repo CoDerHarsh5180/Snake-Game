@@ -4,6 +4,7 @@ export { DEFAULT_CONFIG, MAX_PLAYERS, validateConfig, resolveFoodCount } from '.
 export { DIFFICULTY_PRESETS, type DifficultyId, type DifficultyPreset } from './presets'
 export { createGame, playerId } from './create'
 export { step } from './step'
+export { replay } from './replay'
 export { newSeed } from './rng'
 export { isTurn } from './rules/turns'
 export {

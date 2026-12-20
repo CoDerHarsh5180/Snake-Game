@@ -27,14 +27,26 @@ async function signUp(body = alice) {
   return request(app).post('/auth/signup').send(body)
 }
 
+/** Marks the email verified directly (the code flow is tested in emailCodes.test.ts). */
+async function markVerified(email = alice.email) {
+  await db.query('UPDATE users SET email_verified = true WHERE email = $1', [email])
+}
+
+/** Signs up, verifies and logs in. Returns the login response (with its cookies). */
+async function loggedIn(body = alice) {
+  await signUp(body)
+  await markVerified(body.email)
+  return request(app).post('/auth/login').send({ login: body.email, password: body.password })
+}
+
 describe('signup', () => {
-  it('creates the account, logs it in and never returns the password hash', async () => {
+  it('creates the account without logging in, and never returns the password hash', async () => {
     const res = await signUp()
     expect(res.status).toBe(201)
-    expect(res.body.data).toMatchObject({ username: 'Alice', email: 'alice@example.com' })
+    expect(res.body.data).toMatchObject({ username: 'Alice', email: 'alice@example.com', email_verified: false })
     expect(res.body.data).not.toHaveProperty('password_hash')
-    expect(cookie(res, 'access_token')).toBeTruthy()
-    expect(cookie(res, 'refresh_token')).toBeTruthy()
+    expect(cookie(res, 'access_token')).toBeUndefined()
+    expect(cookie(res, 'refresh_token')).toBeUndefined()
   })
 
   it('rejects a taken username, ignoring case', async () => {
@@ -66,7 +78,21 @@ describe('login', () => {
     await signUp()
   })
 
+  it('refuses an unverified account, but only once the password is right', async () => {
+    const res = await request(app).post('/auth/login').send({ login: 'alice', password: alice.password })
+    expect(res.status).toBe(403)
+    expect(res.body.error.code).toBe('email_not_verified')
+    expect(cookie(res, 'access_token')).toBeUndefined()
+
+    const wrong = await request(app).post('/auth/login').send({ login: 'alice', password: 'nope nope' })
+    expect(wrong.body.error.code).toBe('invalid_credentials')
+
+    await markVerified()
+    expect((await request(app).post('/auth/login').send({ login: 'alice', password: alice.password })).status).toBe(200)
+  })
+
   it('works with the username or the email, in any case', async () => {
+    await markVerified()
     for (const login of ['alice', 'ALICE@example.com']) {
       const res = await request(app).post('/auth/login').send({ login, password: alice.password })
       expect(res.status).toBe(200)
@@ -100,17 +126,17 @@ describe('me', () => {
   })
 
   it('returns the logged-in user', async () => {
-    const access = cookie(await signUp(), 'access_token')
+    const access = cookie(await loggedIn(), 'access_token')
     const res = await request(app).get('/auth/me').set('Cookie', `access_token=${access}`)
     expect(res.status).toBe(200)
-    expect(res.body.data).toMatchObject({ username: 'Alice', email_verified: false })
+    expect(res.body.data).toMatchObject({ username: 'Alice', email_verified: true })
     expect(res.body.data).not.toHaveProperty('password_hash')
   })
 })
 
 describe('refresh', () => {
   it('gives new tokens, and the old refresh token works only once', async () => {
-    const first = cookie(await signUp(), 'refresh_token')!
+    const first = cookie(await loggedIn(), 'refresh_token')!
 
     const res = await refreshWith(first)
     expect(res.status).toBe(200)
@@ -128,7 +154,7 @@ describe('refresh', () => {
   })
 
   it('refuses an expired refresh token', async () => {
-    const token = cookie(await signUp(), 'refresh_token')!
+    const token = cookie(await loggedIn(), 'refresh_token')!
     await db.query(`UPDATE refresh_tokens SET expires_at = now() - interval '1 minute'`)
     expect((await refreshWith(token)).status).toBe(401)
   })
@@ -142,7 +168,7 @@ describe('refresh', () => {
 
 describe('logout', () => {
   it('ends this session and clears both cookies', async () => {
-    const token = cookie(await signUp(), 'refresh_token')!
+    const token = cookie(await loggedIn(), 'refresh_token')!
 
     const res = await request(app).post('/auth/logout').set('Cookie', `refresh_token=${token}`)
     expect(res.status).toBe(200)
@@ -153,12 +179,12 @@ describe('logout', () => {
   })
 
   it('logout-all ends every session of the user, and only theirs', async () => {
-    const signup = await signUp()
+    const signup = await loggedIn()
     const access = cookie(signup, 'access_token')
     const phone = cookie(signup, 'refresh_token')!
     const login = await request(app).post('/auth/login').send({ login: 'alice', password: alice.password })
     const laptop = cookie(login, 'refresh_token')!
-    const bob = cookie(await signUp({ username: 'Bob', email: 'bob@example.com', password: alice.password }), 'refresh_token')!
+    const bob = cookie(await loggedIn({ username: 'Bob', email: 'bob@example.com', password: alice.password }), 'refresh_token')!
 
     const res = await request(app).post('/auth/logout-all').set('Cookie', `access_token=${access}`)
     expect(res.status).toBe(200)

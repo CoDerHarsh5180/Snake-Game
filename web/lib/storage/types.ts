@@ -1,7 +1,7 @@
 // Persistence goes through these interfaces. Today they are backed by localStorage; later an API
 // can replace the implementations without touching any screen.
 
-import type { CustomRules, DifficultyId } from '../engine'
+import type { CustomRules, DifficultyId, GameRecording } from '../engine'
 import type { KeyBindings } from '../input/keyboard'
 import type { BackgroundId, SkinId } from '../render/skins'
 import type { ThemeId } from '../themes'
@@ -53,6 +53,10 @@ export interface ScoreEntry {
     difficulty: DifficultyId
     /** Date.now() when the game ended. */
     at: number
+    /** crypto.randomUUID() made when the game ended, so a retried upload is stored once (4E). */
+    clientId?: string
+    /** Seed + turns, so the server can replay the game and check the score (4E). Older scores have none. */
+    recording?: GameRecording
 }
 
 export interface SubmitResult {

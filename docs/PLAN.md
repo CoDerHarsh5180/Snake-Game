@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C done and the 4E web prerequisite done (see 9k), 4D next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -451,6 +451,37 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
 - **Not tested end to end:** the refresh-and-retry path after the 15-minute access cookie runs out (the server
   side is covered by tests).
 
+## 9k. Where the code lives (Phase 4C: email codes, and the 4E web prerequisite)
+
+- **Migration `0003_create_email_otps.sql`:** `user_id`, `purpose` (`verify_email` | `reset_password`), `code_hash`
+  (sha256), `attempts`, `expires_at`, `created_at`; `unique (user_id, purpose)`, so a new code replaces the old one.
+- **`utils/otp.ts`:** `createOtp` (one upsert; its `WHERE created_at < now() - 60 s` makes the resend cooldown, and no
+  row back means "too soon"), `emailOtp` (create + send), `checkOtp` (counts the try in the same `UPDATE` that reads the
+  code, then: missing → `invalid_code`, more than 5 tries → `too_many_attempts`, expired → `code_expired`, wrong →
+  `invalid_code`; right → row deleted, so single use). Codes live 10 minutes.
+- **`mailer.ts`:** a `Mailer` interface, sent with **nodemailer** over SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+  `SMTP_PASS`, `MAIL_FROM` in `.env`); without `SMTP_HOST` it prints the email to the server log. Tests replace `send` with a
+  mock (`__tests__/mockMailer.ts`, a Vitest `setupFiles` entry) and read the code from its calls.
+- **Verified before login (decision):** signup does **not** log in; it only emails the first code. Login with the
+  right password but an unverified email answers 403 `email_not_verified` (and emails a fresh code, cooldown
+  permitting). Checking the code is what logs a new account in. So every logged-in user is verified.
+- **Routes (`routes/emailCodes.ts`, under `/auth`, none needs login: the email + code prove who it is):**
+  `POST /verify/send { email }` and `POST /forgot-password { email }` (always the same answer: unknown email, already
+  verified, or cooldown), `POST /verify { email, code }` (marks verified, logs in), `POST /reset-password
+  { email, code, password }` (sets the password, marks the email verified, deletes every refresh token, logs this
+  device in). An unknown email gives the same `invalid_code` as a wrong code. Tests: `__tests__/emailCodes.test.ts`.
+- **Web:** signup goes to `/verify?email=...` (the page reads `searchParams` and fills the email in). A login refused with
+  `email_not_verified` goes there too (email filled in only if the player typed an email). `/verify` has email + code,
+  a resend button, and logs in on success. `/forgot-password` (email step, then code + new password), "Forgot password?"
+  on `/login`. All in `components/features/AuthScreens.tsx`; `AuthCard`'s `onSubmit` returns the path to go to.
+  Signup isn't in `sessionStore` (it doesn't change the session).
+- **4E web prerequisite:** `GameRecording = { seed, inputs: [{ tick, dir }] }` (engine `types.ts`). `useSoloGame`
+  keeps one per game (the tick is the state's tick when the turn is passed to `step`) and hands it to `onGameOver`.
+  `SoloGame` saves `clientId` (`crypto.randomUUID()`) and `recording` with each preset score; `local.ts` keeps them on
+  load and drops a malformed recording. `lib/engine/replay.ts` plays a recording again (`maxTicks` cap);
+  `replay.test.ts` checks a replay gives the same final state for every preset. Scores saved before this have no
+  recording, so they stay local.
+
 ## 10. Open decisions
 
 - [x] Visual style for the first theme: **retro pixel arcade** (pixel display font, dark surfaces, bright green accent, board glow)
@@ -472,7 +503,7 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
   same migrations, switched by `DATABASE_URL`
 - [x] Accounts: **email + username + password**, guests play locally (section 11)
 - [x] Login with **email or username** (one "email or username" field)
-- [x] Email verification on signup: **on, with a 6-digit OTP** by email
+- [x] Email verification on signup: **on, with a 6-digit OTP** by email; **no login until verified**
 - [x] OAuth login as well, and an OAuth user **must pick a username** before the account is usable
 - [x] OAuth provider: **Google**
 - [x] Scores: **replay-verified** from day one (the server replays the game and stores its own score)
@@ -564,7 +595,7 @@ Decisions from the backend discussion. Open items are in section 10.
   The **email is private**: never in a public response or another player's query.
 - Email verification and forgot password: a **6-digit OTP** sent by email, stored hashed, valid 10 minutes,
   single use, at most 5 wrong tries, with a cooldown on resending.
-  In development the email is printed to the server log; before real users, connect a sender (for example Resend).
+  Sent with nodemailer over SMTP; with no SMTP settings (local dev) the email is printed to the server log.
 - Guests play locally only. Signing up unlocks the global leaderboard, friends and rooms, and uploads the
   guest's local scores and settings so progress is not lost.
 - Rate-limit login, signup and reset routes **before hosting** (`express-rate-limit`). Not needed while the
@@ -634,24 +665,24 @@ Each sub-phase ends with something that works and is tested, and is finished bef
 - **4B Accounts core.** Migrations for `users` (username unique ignoring case, no `@`; email unique; nullable
   `password_hash`) and `refresh_tokens`. argon2id hashing. Routes: signup, login (email or username),
   refresh (rotation: the old token is deleted, so it works once), logout, logout everywhere
-  (`POST /auth/logout-all`), `GET /me`. Signup logs the new user in. Reuse detection (an old token revoking the
+  (`POST /auth/logout-all`), `GET /me`. (Since 4C, signup does not log in: see 9k.) Reuse detection (an old token revoking the
   whole family) is **left out to keep it simple**; add it later as a new migration if needed.
   Auth middleware for protected routes (rate limits moved to "before hosting"). Web: an auth client (every call with
   `credentials: "include"`; on 401 call `/auth/refresh` once and retry), `/signup` and `/login` screens,
-  logged-in state in the header. Signup does not need verification yet.
+  logged-in state in the header.
   *Done when:* tests cover wrong password, taken username/email, refresh rotation (an old token is refused), logout; the email
   never appears in a public response; reloading the page keeps you logged in.
 - **4C Email OTP.** `email_otps` table (hashed code, purpose, expiry, tries). Send/resend with cooldown, verify
-  email, forgot password, reset password (reset also revokes refresh tokens). Dev mailer prints to the server log
-  behind a `Mailer` interface so a real sender plugs in later. Unverified accounts can log in but cannot use
-  online features. Web: `/verify` step after signup, `/forgot-password`.
+  email, forgot password, reset password (reset also revokes refresh tokens). Emails go through nodemailer (SMTP)
+  behind a `Mailer` interface; with no SMTP settings they are printed to the server log. **Unverified accounts cannot log in**; verifying
+  logs them in. Web: `/verify` step after signup, `/forgot-password`.
   *Done when:* tests cover expiry, single use, 5 wrong tries, resend cooldown, and reset revoking sessions.
 - **4D Google OAuth.** `oauth_accounts` table. Authorization code flow with PKCE and `state` on the server;
   link by email only when Google says it is verified; a new OAuth user gets a pending account and must
   **choose a username** before any other route works. Web: "Continue with Google" button and the username step.
   *Done when:* a new Google user, a returning one and an email-linked one all end up logged in; a pending user
   is blocked from everything except choosing a username.
-- **4E Scores and global leaderboard.** *Web prerequisite (can be done any time before, even now):* the solo
+- **4E Scores and global leaderboard.** *Web prerequisite (done, see 9k):* the solo
   game records `seed` + input log + `client_id` with each local score. Server: `scores` migration (with engine
   version, `client_id` unique), submit route that **replays** the game and stores its own score, input/tick
   caps, global leaderboard per preset. A shared determinism test replays recorded games on both sides.

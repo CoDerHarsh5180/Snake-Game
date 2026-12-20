@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     env: { DATABASE_URL: testDb },
     globalSetup: ['src/__tests__/setup.ts'],
+    setupFiles: ['src/__tests__/mockMailer.ts'],
     // Test files share one database, so run them one at a time.
     fileParallelism: false,
   },

@@ -73,6 +73,22 @@ describe('LocalScoreRepository', () => {
         const bad = fakeStorage({ [SCORES_KEY]: JSON.stringify({ easy: [{ score: 'x' }, null, { score: 2, at: 1 }] }) })
         expect(new LocalScoreRepository(bad).list('easy')).toHaveLength(1)
     })
+    it('keeps the clientId and recording, and drops a broken recording', () => {
+        const storage = fakeStorage()
+        const recording = { seed: 7, inputs: [{ tick: 3, dir: 'up' as const }] }
+        new LocalScoreRepository(storage).submit({ score: 6, difficulty: 'easy', at: 1, clientId: 'abc', recording })
+        expect(new LocalScoreRepository(storage).list('easy')[0]).toEqual({
+            score: 6,
+            difficulty: 'easy',
+            at: 1,
+            clientId: 'abc',
+            recording,
+        })
+
+        const broken = { score: 2, at: 1, clientId: 'x', recording: { seed: 1, inputs: [{ tick: 1, dir: 'sideways' }] } }
+        const bad = fakeStorage({ [SCORES_KEY]: JSON.stringify({ easy: [broken] }) })
+        expect(new LocalScoreRepository(bad).list('easy')[0]).toEqual({ score: 2, difficulty: 'easy', at: 1, clientId: 'x' })
+    })
     it('returns a stable list until changed', () => {
         const repo = new LocalScoreRepository(fakeStorage())
         expect(repo.list('normal')).toBe(repo.list('normal'))

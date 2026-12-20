@@ -53,7 +53,14 @@ function refresh(): Promise<boolean> {
 }
 
 // These answer 401 for a reason a refresh can't fix (wrong password, no refresh cookie).
-const NO_RETRY = new Set(["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"])
+const NO_RETRY = new Set([
+  "/auth/login",
+  "/auth/signup",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/verify",
+  "/auth/reset-password",
+])
 
 http.interceptors.response.use(undefined, async (err) => {
   const config = err instanceof AxiosError ? err.config : undefined

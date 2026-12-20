@@ -5,6 +5,7 @@ import { AppError } from "../errors";
 import { requireAuth } from "../middleware/requireAuth";
 import { sendOk } from "../response";
 import { loginSchema, signupSchema } from "../Schema/authSchemas";
+import { emailOtp } from "../utils/otp";
 import { clearAuthCookies, hashToken, logIn } from "../utils/tokens";
 export const authRouter = Router();
 
@@ -36,8 +37,9 @@ authRouter.post("/signup", async (req, res) => {
         throw err;
     }
 
-    await logIn(res, user.id);
-    sendOk(res, user, 201);
+    // No login yet: the account only works once the email is verified (POST /auth/verify logs in).
+    await emailOtp(user.id, user.email, "verify_email");
+    sendOk(res, { ...user, email_verified: false }, 201);
 });
 
 authRouter.post('/login', async (req, res)=>{
@@ -48,7 +50,7 @@ authRouter.post('/login', async (req, res)=>{
     }
     const {login, password} = result.data;
     const {rows} = await db.query(
-        `SELECT id, username, email, password_hash
+        `SELECT id, username, email, password_hash, email_verified
         from users
         where lower(username) = lower($1) or lower(email) = lower($1)`
         ,[login]
@@ -58,8 +60,14 @@ authRouter.post('/login', async (req, res)=>{
         throw new AppError(401, "invalid_credentials", "Wrong login or password");
     }
 
+    // Checked only after the password is right, so this can't be used to probe accounts.
+    if (!user.email_verified) {
+        await emailOtp(user.id, user.email, "verify_email"); // a fresh code (nothing during the cooldown)
+        throw new AppError(403, "email_not_verified", "Verify your email first. We emailed you a code.");
+    }
+
     await logIn(res, user.id);
-    sendOk(res, { id: user.id, username: user.username, email: user.email });
+    sendOk(res, { id: user.id, username: user.username, email: user.email, email_verified: true });
 });
 
 authRouter.post("/refresh", async (req, res) => {

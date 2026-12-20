@@ -106,3 +106,18 @@ export interface GameState {
 
 /** The direction each snake wants to turn this tick, keyed by snake id. */
 export type PlayerInputs = Record<string, Direction | undefined>
+
+/** One turn of the solo player: the tick it was passed to `step` on, and the direction. */
+export interface InputEntry {
+    tick: number
+    dir: Direction
+}
+
+/**
+ * Everything needed to play a solo game again exactly: the seed and the player's turns, in tick
+ * order, at most one per tick. Saved with each local score so the server can check it (Phase 4E).
+ */
+export interface GameRecording {
+    seed: number
+    inputs: InputEntry[]
+}
