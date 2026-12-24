@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C done and the 4E web prerequisite done (see 9k), 4D next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C done and the 4E web prerequisite done (see 9k), 4G friends done ahead of 4D (see 9l; its leaderboard tab waits for 4E), 4D next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -481,6 +481,20 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
   load and drops a malformed recording. `lib/engine/replay.ts` plays a recording again (`maxTicks` cap);
   `replay.test.ts` checks a replay gives the same final state for every preset. Scores saved before this have no
   recording, so they stay local.
+
+## 9l. Where the code lives (Phase 4G: friends)
+
+- **Migration `0004_create_friends.sql`:** `friendships` (`requester_id`, `addressee_id`, `status` `pending` |
+  `accepted`, `accepted_at`). A unique index on `least` / `greatest` of the two ids allows one row per pair, whoever
+  asked. Decline, cancel and remove delete the row, so a new request can be sent later.
+- **Routes (`routes/friends.ts`, under `/friends`, all behind `requireAuth`; `:id` is always the other user's id):**
+  `POST /friend-req { username }` (exact, any letter case), `GET /requests` (`received`, `sent`),
+  `PATCH /change-status/:id/accepted|rejected` (receiver only), `DELETE /friend-req/:id` (cancel, sender only),
+  `DELETE /remove-friend/:id` (either side), `GET /get-friends?page=` (10 per page with usernames, newest first;
+  reads one extra row to set `has_next`). Emails are never returned. Tests: `__tests__/friends.test.ts`.
+- **Web:** `lib/api/friends.ts`, `hooks/useFriends.ts` (loads a page and the requests, reloads after each action),
+  `components/features/FriendsScreen.tsx` at `/friends`, linked from the account menu. Guests are asked to log in.
+- **Not done:** the Friends tab on `/leaderboard` (needs scores, 4E).
 
 ## 10. Open decisions
 

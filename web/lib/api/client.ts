@@ -71,7 +71,7 @@ http.interceptors.response.use(undefined, async (err) => {
   throw toApiError(err)
 })
 
-type Options = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown }
+type Options = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown }
 
 /** Calls the server and returns `data` from `{ success: true, data }`. Throws ApiError otherwise. */
 export async function api<T>(path: string, { method = "GET", body }: Options = {}): Promise<T> {

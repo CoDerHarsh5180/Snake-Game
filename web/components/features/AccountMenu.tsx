@@ -58,6 +58,9 @@ export function AccountMenu() {
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>{username}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/friends">Friends</Link>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => logout(false)}>Log out</DropdownMenuItem>
         <DropdownMenuItem destructive onSelect={() => logout(true)}>
           Log out everywhere
