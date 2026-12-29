@@ -1,6 +1,6 @@
 # Snake: Redesign and Design System Plan
 
-Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C done and the 4E web prerequisite done (see 9k), 4G friends done ahead of 4D (see 9l; its leaderboard tab waits for 4E), 4D next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
+Status: Phases 0 (engine) and 1 (design system) done; Phase 2A (solo game components + snake rendering, shown on `/design`) 2B (real solo screens, storage, settings) and Phase 3 (customization) done; Phase 4 (own Node backend + Postgres, section 11) in progress: 4A done (kept minimal on purpose), 4B done (see 9j), 4C done and the 4E web prerequisite done (see 9k), 4G friends done ahead of 4D (see 9l; its leaderboard tab waits for 4E). **Phase 5 (online multiplayer) was built before 4D, 4E, 4F and 4H**, which it does not need, and is done (see "Phase 5 stages"). 4E next. A light theme is still open. Solo only for now. This is the source of truth for the architecture,
 the design system and the build order. Update it when a decision changes.
 
 ## Goals
@@ -209,13 +209,13 @@ Online only, one player per device.
 | `/` | Main menu |
 | `/play` | Choose a mode |
 | `/play/solo` | Single player |
-| `/play/online` | Lobby / online match (later) |
 | `/customize` | Skins, backgrounds, fonts, themes |
 | `/settings` | Controls, key bindings, sound, difficulty / rules |
 | `/leaderboard` | Leaderboard (local first, global later) |
 | `/signup`, `/login`, `/forgot-password` | Accounts (Phase 4) |
 | `/profile/[username]`, `/friends` | Phase 4 |
-| `/play/online` | Create or join a room by code (Phase 5) |
+| `/play/online` | Create or join a room by code, play (Phase 5) |
+| `/matches` | Match history (Phase 5) |
 | `/design` | Style guide |
 
 Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
@@ -229,7 +229,7 @@ Check `node_modules/next/dist/docs/` before writing routes (see AGENTS.md).
 | 2 | Game components + menu, play, pause, game over, settings; keyboard pause rules; D-pad | Full single-player redesign |
 | 3 ✅ | Difficulty presets + Custom rules, skins, backgrounds, fonts, second theme, key remapping, swipe | Customization |
 | 4 | Backend (own Node server + Postgres): accounts, global leaderboard, friends, avatars. 8 sub-phases (4A–4H) in section 11 | Yes |
-| 5 | Online multiplayer on one shared board: Node game server, rooms with a code, up to 4 players | Yes |
+| 5 ✅ | Online multiplayer on one shared board: Node game server, rooms with a code, up to 4 players | Yes |
 
 ### Phase 1 sub-phases
 
@@ -425,7 +425,7 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
 - **Shared engine guard:** `web/eslint.config.mjs` forbids React / Next / Motion / Radix / `@/` imports and browser
   globals in `web/lib/engine/`, because the server will import it.
 - **Added later, when needed:** (done in 4B: the `snake_test` database, zod request checks, `JWT_SECRET`); the `@web/lib`
-  path alias for the engine (4E, score replay); a production build of the server and rate limits (hosting).
+  path alias for the engine (done in Phase 5 stage 3); a production build of the server and rate limits (hosting).
 
 ## 9j. Where the code lives (Phase 4B: accounts core)
 
@@ -448,8 +448,8 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
   `components/features/AccountMenu.tsx` ("Log in" for guests; username menu with Log out / Log out everywhere).
 - **Preview:** `.claude/launch.json` starts web (`snake-web`, 3000) and server (`snake-server`, 4000) separately,
   because the preview tool sets `PORT` for the whole process.
-- **Not tested end to end:** the refresh-and-retry path after the 15-minute access cookie runs out (the server
-  side is covered by tests).
+- The refresh-and-retry path was checked by hand in the browser with an access token the server no longer accepts
+  (Phase 5 stage 1); there is no automated web test for it.
 
 ## 9k. Where the code lives (Phase 4C: email codes, and the 4E web prerequisite)
 
@@ -539,6 +539,10 @@ Kept small on purpose: Postgres is new to the person building it. Add complexity
 - [x] Score uploads carry a client-generated id so retries are never counted twice
 - [x] Server tests: **Vitest + Supertest** against a separate test database
 - [ ] Server hosting (discuss later; first make the game work)
+- [x] Online match defaults: **last snake alive** wins; a **moderate fixed speed** (network delay shows more on fast boards)
+- [x] Lobby: **no ready button** at first; the host starts with 2 or more players
+- [x] After dying, a player **keeps watching** until the match ends
+- [x] Same account in two tabs: **the newest tab takes over**
 - [x] Real-time server technology: **Socket.IO** on the same Express server. Built-in rooms, reconnect,
   heartbeats, auth middleware and typed events. Plain `ws` rejected (we'd rebuild rooms/reconnect ourselves),
   Colyseus rejected (its own state-sync model overlaps our deterministic engine), PartyKit rejected (runs on
@@ -716,7 +720,59 @@ Each sub-phase ends with something that works and is tested, and is finished bef
   *Done when:* a change on one device shows on another after reload, and a stale write does not overwrite a
   newer one.
 
-Then Phase 5: Socket.IO, game loop and rooms on the same server; match history.
+### Phase 5 stages
+
+The user writes the server part of stages 1-4 and the match history SQL; the assistant explains, reviews, and
+does the screens, canvas changes and the engine change for removing a disconnected player.
+
+1. **Connect (done).** `server/src/sockets.ts` (`startSockets(httpServer)`, called from `index.ts`) attaches
+   Socket.IO to the Express HTTP server with the same CORS rule. `io.use()` reads the `access_token` cookie, puts the
+   user id in `socket.data.userId`, or refuses with `not_logged_in` / `invalid_token`. Tests: `__tests__/sockets.test.ts`.
+   Web: `lib/api/socket.ts` (one `gameSocket`), `hooks/useGameSocket.ts` (connects while the screen is open; when the
+   login is refused it renews it once through `/auth/me` and connects again), `components/features/OnlineScreen.tsx` at
+   `/play/online`.
+   *Done when:* a logged-in browser connects and a guest is refused.
+2. **Rooms (done).** `server/src/rooms.ts` keeps rooms in a `Map` (code -> `{ code, hostId, players }`, players in join
+   order): `createRoom`, `joinRoom`, `leaveRoom` (passes the host on, deletes an empty room at once until stage 4).
+   Events in `sockets.ts`: `room:create`, `room:join` (code), `room:leave`, each answered in the REST shape
+   (`{ success, data | error }`); `room:update` sends the whole room to everyone in it. A dropped connection leaves the
+   room after a grace period (stage 4). A failed join keeps the player in the room they were in. The connect check also loads the username.
+   Web: `lib/api/rooms.ts` (`roomsApi`), `hooks/useRoom.ts`, `components/features/Lobby.tsx`.
+3. **Match (done).** Countdown, server game loop, turns in, state out. *Done when:* two browsers play on one board.
+   Done: `match:start` (checks `not_in_room`, `not_host`, `not_enough_players`, `match_running`), the Start button,
+   `Room.status` (`lobby` | `playing`; nobody can join while playing), the countdown (`server/src/match.ts`,
+   `startMatch`: `match:countdown` 3, 2, 1; shown in `Lobby.tsx`), the game loop (`playMatch`: `step()` once per tick,
+   `match:state` with the full state, `match:over` with the winning snake ids, then back to the lobby; tests in
+   `__tests__/match.test.ts` with a fake clock), the match screen (`hooks/useMatch.ts`, `features/OnlineMatch.tsx`: scores,
+   shared board, result, keyboard / D-pad / swipe send `match:turn`; linked from the main menu), and
+   the `@web/lib` alias on the server (`server/tsconfig.json` `paths` and `vitest.config.ts`; `tsx` reads the tsconfig),
+   checked by `__tests__/engine.test.ts`. `match:turn`
+   (zod-checked, no reply) goes through `addTurn` into that player's `DirectionQueue`; the loop uses one turn per tick.
+   Player N of the room gets snake N; the server copies the player list when the match begins, and the web app copies it
+   at tick 0 (a rejoining player in stage 4 needs it from the server).
+4. **Problems (done).**
+   - Leaving mid-match: `removePlayer` (`match.ts`, called by `leave()`) uses the engine's `eliminate(state, snakeId)`.
+   - Reconnect: a 5 s grace period after a disconnect (`startSockets(httpServer, graceMs)`, a timer per user id). Coming
+     back cancels it, enters the old room (`findRoom`) and sends `match:players`.
+   - Newest tab takes over: it disconnects the player's older sockets first, so a late disconnect can't remove a player
+     who is back. The old tab shows "You are playing in another tab" with a "Play here" button.
+   - Empty rooms wait 5 minutes (`EMPTY_ROOM_MS`), at most one per player; the first one back is the host.
+   - Logout: `endGameConnection(userId)` (logout, logout everywhere, password reset) sends `session:ended` and
+     disconnects. The browser then renews its login: a device that is still logged in reconnects by itself, any other
+     becomes a guest.
+   *Done when:* refreshing the page mid-match does not lose your snake.
+5. **Finish (done; written by the assistant on request).**
+   - Host rules: `OnlineRules` (`web/lib/engine/online.ts`) = the custom rules plus `snakeCollision` and `headOnRule`;
+     `win: 'none'` means last snake alive. `room:rules` (host, lobby only) is zod-checked (`Schema/matchSchemas.ts`) and
+     sanitized. `OnlineRulesForm` in a lobby dialog; everyone sees `describeRules()`.
+   - Skins: `player:skin` puts the player's skin in the room; `matchSkin()` keeps the head in the player color, since some
+     skins ignore it. The lobby has a skin dialog (it changes the normal skin setting).
+   - Results: `match:over` now sends `{ userId, username, place, score, length }[]`, best first (`rankSnakes` in
+     `outcome.ts`: by survival for last alive, else by score; ties share a place). The host has a Rematch button.
+   - Match history: migration `0005_create_matches.sql` (`matches`, `match_players`), `matchHistory.ts` (`saveMatch`, one
+     statement; a failure is logged and never stops the room), `GET /matches?page=` (own matches, 10 per page), page
+     `/matches`, linked from the account menu and the online screen.
+   *Done when:* a full match can be played, replayed and seen in the history.
 
 ### How we work on it
 

@@ -55,6 +55,11 @@ export const sessionStore = {
     set({ status: "user", user: await authApi.resetPassword(input) })
   },
 
+  /** The server says this login has ended (e.g. "log out everywhere" on another device). */
+  expire() {
+    set(GUEST)
+  },
+
   /** `everywhere` also ends the sessions on the player's other devices. */
   async logout(everywhere = false) {
     try {

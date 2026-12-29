@@ -38,14 +38,17 @@ function toApiError(err: unknown): ApiError {
   return new ApiError(0, "internal_error", "Something went wrong")
 }
 
-// Several calls may hit a 401 at the same time; they share one refresh.
-let refreshing: Promise<boolean> | null = null
+/** ok = new cookies; refused = the login has ended; offline = the server didn't answer properly. */
+type RefreshResult = "ok" | "refused" | "offline"
 
-function refresh(): Promise<boolean> {
+// Several calls may hit a 401 at the same time; they share one refresh.
+let refreshing: Promise<RefreshResult> | null = null
+
+export function refreshLogin(): Promise<RefreshResult> {
   refreshing ??= http
     .post("/auth/refresh")
-    .then(() => true)
-    .catch(() => false)
+    .then(() => "ok" as const)
+    .catch((err) => (err instanceof ApiError && err.status === 401 ? "refused" : "offline"))
     .finally(() => {
       refreshing = null
     })
@@ -66,7 +69,7 @@ http.interceptors.response.use(undefined, async (err) => {
   const config = err instanceof AxiosError ? err.config : undefined
   if (err.response?.status === 401 && config && !config._retried && !NO_RETRY.has(config.url ?? "")) {
     config._retried = true
-    if (await refresh()) return http(config)
+    if ((await refreshLogin()) === "ok") return http(config)
   }
   throw toApiError(err)
 })

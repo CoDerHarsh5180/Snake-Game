@@ -12,6 +12,9 @@ const ARROWS: { dir: Direction; label: string; icon: React.ReactNode; area: stri
   { dir: "down", label: "Down", icon: <ChevronDown className="size-8" />, area: "col-start-2 row-start-3" },
 ]
 
+/** Height of the whole pad in px, so a screen can leave room for it below the board. */
+export const DPAD_PX = { sm: 176, md: 200, lg: 248 } as const
+
 const ARROW_SIZE = { sm: "size-14", md: "size-16", lg: "size-20" } as const
 
 /** Which arrow a point is on, from its position relative to the pad's center. */

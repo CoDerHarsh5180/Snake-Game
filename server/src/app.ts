@@ -6,6 +6,7 @@ import { sendOk } from './response'
 import { authRouter } from './routes/auth'
 import { emailCodesRouter } from './routes/emailCodes'
 import { friendRouter } from './routes/friends'
+import { matchesRouter } from './routes/matches'
 import { requireAuth } from './middleware/requireAuth'
 import cookieParser from 'cookie-parser'
 export const app = express()
@@ -27,6 +28,7 @@ app.get('/health', async (_req, res) => {
 app.use('/auth', authRouter)
 app.use('/auth', emailCodesRouter)
 app.use('/friends', requireAuth, friendRouter)
+app.use('/matches', requireAuth, matchesRouter)
 
 
 app.use(notFound)

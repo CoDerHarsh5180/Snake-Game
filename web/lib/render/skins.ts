@@ -86,6 +86,16 @@ export type SkinId = keyof typeof SNAKE_SKINS
 export const SKIN_LIST: SnakeSkin[] = Object.values(SNAKE_SKINS)
 export const DEFAULT_SKIN: SnakeSkin = SNAKE_SKINS.classic
 
+/**
+ * A skin for a match with several snakes: the head always has the player's own color, because
+ * some skins ignore it and two players may pick the same one.
+ */
+export const matchSkin = (id: SkinId): SnakeSkin => ({
+    ...SNAKE_SKINS[id],
+    head: SNAKE_SKINS.classic.head,
+    eyes: SNAKE_SKINS.classic.eyes,
+})
+
 export interface BoardBackground {
     id: string
     name: string

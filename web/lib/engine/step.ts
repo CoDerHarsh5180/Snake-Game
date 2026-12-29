@@ -64,6 +64,19 @@ export function step(state: GameState, inputs: PlayerInputs = {}): GameState {
     return checkGameOver(next)
 }
 
+/**
+ * Takes a living snake out of the match between ticks, because its player left. Same as any other
+ * death: it keeps its score, no longer blocks anyone, and may end the match.
+ */
+export function eliminate(state: GameState, snakeId: string): GameState {
+    const snake = state.snakes.find(s => s.id === snakeId)
+    if (state.status === 'over' || !snake?.alive) return state
+    return checkGameOver({
+        ...state,
+        snakes: state.snakes.map(s => (s === snake ? kill(s, s.body) : s)),
+    })
+}
+
 /** Marks a snake dead and puts its body back where it was before this move. Score is kept. */
 function kill(snake: SnakeState, previousBody: SnakeState['body']): SnakeState {
     return { ...snake, alive: false, body: previousBody, pendingGrowth: 0 }

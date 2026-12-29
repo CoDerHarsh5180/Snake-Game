@@ -4,6 +4,7 @@ import { db } from "../db";
 import { AppError } from "../errors";
 import { sendOk } from "../response";
 import { emailSchema, resetPasswordSchema, verifySchema } from "../Schema/authSchemas";
+import { endGameConnection } from "../sockets";
 import { checkOtp, emailOtp, WRONG_CODE } from "../utils/otp";
 import { logIn } from "../utils/tokens";
 
@@ -91,6 +92,7 @@ emailCodesRouter.post("/reset-password", async (req, res) => {
         user.id,
     ]);
     await db.query("DELETE FROM refresh_tokens WHERE user_id = $1", [user.id]);
+    endGameConnection(user.id);
 
     await logIn(res, user.id);
     sendOk(res, { id: user.id, username: user.username, email: user.email, email_verified: true });

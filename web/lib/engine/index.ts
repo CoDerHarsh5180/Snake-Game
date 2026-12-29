@@ -3,7 +3,7 @@ export * from './types'
 export { DEFAULT_CONFIG, MAX_PLAYERS, validateConfig, resolveFoodCount } from './config'
 export { DIFFICULTY_PRESETS, type DifficultyId, type DifficultyPreset } from './presets'
 export { createGame, playerId } from './create'
-export { step } from './step'
+export { eliminate, step } from './step'
 export { replay } from './replay'
 export { newSeed } from './rng'
 export { isTurn } from './rules/turns'
@@ -17,4 +17,5 @@ export {
     type CustomWin,
     type SpeedUpMode,
 } from './custom'
-export { soloOutcome, type SoloOutcome } from './outcome'
+export { DEFAULT_ONLINE_RULES, onlineToConfig, sanitizeOnlineRules, type OnlineRules } from './online'
+export { rankSnakes, soloOutcome, type SoloOutcome } from './outcome'

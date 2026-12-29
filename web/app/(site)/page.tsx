@@ -14,6 +14,9 @@ export default function Home() {
         <Button asChild size="lg">
           <Link href="/play/solo">Play</Link>
         </Button>
+        <Button asChild size="lg" variant="secondary">
+          <Link href="/play/online">Play online</Link>
+        </Button>
         <Button asChild variant="secondary">
           <Link href="/leaderboard">Leaderboard</Link>
         </Button>

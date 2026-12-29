@@ -12,7 +12,7 @@ import { GameOverPanel } from "@/components/game/GameOverPanel"
 import { HUD } from "@/components/game/HUD"
 import { PauseMenu } from "@/components/game/PauseMenu"
 import { SwipeLayer } from "@/components/game/SwipeLayer"
-import { TouchControls } from "@/components/game/TouchControls"
+import { DPAD_PX, TouchControls } from "@/components/game/TouchControls"
 import { Button } from "@/components/ui/Button"
 import { Card, CardTitle } from "@/components/ui/Card"
 import { IconButton } from "@/components/ui/IconButton"
@@ -33,8 +33,6 @@ import {
 } from "@/lib/engine"
 import { BOARD_BACKGROUNDS, SNAKE_SKINS } from "@/lib/render/skins"
 import { scoreRepository, type Difficulty, type SubmitResult } from "@/lib/storage"
-
-const DPAD_PX = { sm: 176, md: 200, lg: 248 } as const
 
 /** m:ss */
 function clock(ms: number): string {

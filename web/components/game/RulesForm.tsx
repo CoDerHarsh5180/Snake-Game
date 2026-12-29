@@ -23,13 +23,13 @@ const FOOD = [
   { value: "5", label: "5" },
   { value: "8", label: "8" },
 ]
-const WIN = [
-  { value: "none", label: "None" },
+const GOALS = [
   { value: "targetScore", label: "Target score" },
   { value: "timeLimit", label: "Time limit" },
 ]
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** A labelled form row with an optional hint. */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
@@ -43,10 +43,13 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 export function RulesForm({
   rules,
   onChange,
+  noGoalLabel = "None",
   className,
 }: {
   rules: CustomRules
   onChange: (next: CustomRules) => void
+  /** What "no goal" is called: online it means the last snake alive wins. */
+  noGoalLabel?: string
   className?: string
 }) {
   const set = (patch: Partial<CustomRules>) => onChange({ ...rules, ...patch })
@@ -81,7 +84,7 @@ export function RulesForm({
           onValueChange={(startLength) => set({ startLength })}
         />
       </Field>
-      <Field label="Walls" hint={rules.walls === "wrap" ? "Come out the other side." : "Hitting a wall ends the game."}>
+      <Field label="Walls" hint={rules.walls === "wrap" ? "Come out the other side." : "Hitting a wall kills you."}>
         <SegmentedControl aria-label="Walls" options={WALLS} value={rules.walls} onValueChange={(v) => set({ walls: v as CustomRules["walls"] })} />
       </Field>
       <Field label="Speeds up">
@@ -98,7 +101,7 @@ export function RulesForm({
       <Field label="Goal">
         <SegmentedControl
           aria-label="Goal"
-          options={WIN}
+          options={[{ value: "none", label: noGoalLabel }, ...GOALS]}
           value={rules.win}
           onValueChange={(win) => set({ win: win as CustomWin, winValue: win === "timeLimit" ? 120 : 20 })}
         />

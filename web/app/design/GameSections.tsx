@@ -9,6 +9,7 @@ import { GameCanvas } from "@/components/game/GameCanvas"
 import { GameOverPanel } from "@/components/game/GameOverPanel"
 import { HUD } from "@/components/game/HUD"
 import { KeyBindingEditor } from "@/components/game/KeyBindingEditor"
+import { OnlineRulesForm } from "@/components/game/OnlineRulesForm"
 import { RulesForm } from "@/components/game/RulesForm"
 import { SkinPicker } from "@/components/game/SkinPicker"
 import { SwipeLayer } from "@/components/game/SwipeLayer"
@@ -22,7 +23,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { Grid, Stack } from "@/components/ui/Stack"
 import { Toggle } from "@/components/ui/Toggle"
 import { useCountdown } from "@/hooks/useCountdown"
-import { DEFAULT_CUSTOM_RULES, type Cell, type CustomRules, type Direction } from "@/lib/engine"
+import { DEFAULT_CUSTOM_RULES, DEFAULT_ONLINE_RULES, type Cell, type CustomRules, type Direction, type OnlineRules } from "@/lib/engine"
 import { DEFAULT_KEY_BINDINGS, type KeyBindings } from "@/lib/input/keyboard"
 import type { Difficulty } from "@/lib/storage"
 import { ANATOMY_BODY } from "@/lib/render/preview"
@@ -219,6 +220,7 @@ function CustomizationComponents() {
   const [skin, setSkin] = useState<SkinId>("classic")
   const [bg, setBg] = useState<BackgroundId>("grid")
   const [rules, setRules] = useState<CustomRules>(DEFAULT_CUSTOM_RULES)
+  const [onlineRules, setOnlineRules] = useState<OnlineRules>(DEFAULT_ONLINE_RULES)
   const [keys, setKeys] = useState<KeyBindings>({ ...DEFAULT_KEY_BINDINGS })
   const [swipe, setSwipe] = useState<Direction | null>(null)
   const [size, setSize] = useState<"sm" | "md" | "lg">("md")
@@ -233,6 +235,9 @@ function CustomizationComponents() {
       </Sub>
       <Sub title="RulesForm (the Custom difficulty)">
         <Card variant="outlined"><RulesForm rules={rules} onChange={setRules} /></Card>
+      </Sub>
+      <Sub title="OnlineRulesForm (the host's rules for an online match)">
+        <Card variant="outlined"><OnlineRulesForm rules={onlineRules} onChange={setOnlineRules} /></Card>
       </Sub>
       <Sub title="KeyBindingEditor">
         <KeyBindingEditor bindings={keys} onChange={setKeys} />

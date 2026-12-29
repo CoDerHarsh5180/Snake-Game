@@ -5,6 +5,7 @@ import { AppError } from "../errors";
 import { requireAuth } from "../middleware/requireAuth";
 import { sendOk } from "../response";
 import { loginSchema, signupSchema } from "../Schema/authSchemas";
+import { endGameConnection } from "../sockets";
 import { emailOtp } from "../utils/otp";
 import { clearAuthCookies, hashToken, logIn } from "../utils/tokens";
 export const authRouter = Router();
@@ -97,7 +98,11 @@ authRouter.post("/refresh", async (req, res) => {
 authRouter.post("/logout", async (req, res) => {
     const token = req.cookies.refresh_token;
     if (token) {
-        await db.query("DELETE FROM refresh_tokens WHERE token_hash = $1", [hashToken(token)]);
+        const { rows } = await db.query("DELETE FROM refresh_tokens WHERE token_hash = $1 RETURNING user_id", [
+            hashToken(token),
+        ]);
+        // If the player is in a game on another device, that device is still logged in and reconnects.
+        if (rows[0]) endGameConnection(rows[0].user_id);
     }
     clearAuthCookies(res);
     sendOk(res, { loggedOut: true });
@@ -106,6 +111,7 @@ authRouter.post("/logout", async (req, res) => {
 // POST /auth/logout-all  
 authRouter.post("/logout-all", requireAuth, async (_req, res) => {
     await db.query("DELETE FROM refresh_tokens WHERE user_id = $1", [res.locals.userId]);
+    endGameConnection(res.locals.userId);
     clearAuthCookies(res);
     sendOk(res, { loggedOut: true });
 });

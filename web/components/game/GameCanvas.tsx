@@ -15,6 +15,8 @@ export type GameCanvasProps = {
   /** False while paused or counting down: movement and the food pulse freeze. */
   running?: boolean
   skin?: SnakeSkin
+  /** A skin per snake id, when snakes look different. Keep the function stable (useCallback). */
+  skinFor?: (snakeId: string) => SnakeSkin
   background?: BoardBackground
   /** auto = follow the theme (`--snake-glide`). Reduced motion always forces step. */
   motion?: MotionMode
@@ -33,6 +35,7 @@ export function GameCanvas({
   state,
   running = true,
   skin = DEFAULT_SKIN,
+  skinFor,
   background = DEFAULT_BACKGROUND,
   motion = "auto",
   maxHeight,
@@ -82,7 +85,7 @@ export function GameCanvas({
   // Anything that changes the picture without a new game state.
   useEffect(() => {
     clock.current.dirty = true
-  }, [skin, background, cell, motion, running])
+  }, [skin, skinFor, background, cell, motion, running])
 
   // Theme / reduced-motion changes
   useEffect(() => {
@@ -135,6 +138,7 @@ export function GameCanvas({
       prev: c.prev,
       t: state.status === "over" ? 1 : Math.min(1, c.progressMs / state.tickMs),
       skin,
+      skinFor,
       background,
       look: { ...env.look, glide },
       colors: env.colors,
